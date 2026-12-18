@@ -20,3 +20,12 @@ PF-05 exercised test_exchange in tests/test_astra.py. Strands translated the rep
 ## Phase 1 revision · 2026-12-18
 
 PF-04 now maps to src/festiveops/adapters/llm/config.py. A missing provider stopped make smoke-llm locally. PF-06 replayed call_1 in tests/test_providers.py through the Strands Chat adapter. The first response carried an opaque signature. The second request returned it with the matching tool result. For a rejected endpoint inspect configure. For a model mismatch or incomplete reply inspect _Chat.create or _Responses._events in binding.py. No real model call was made.
+
+## Phase 2 · 2026-12-18 · First incident trace
+
+1. bootstrap.replay calls build, which creates a new Parcel, Clock and MemoryStore. Replay.decide asks for the registered read. Parcel.read returns obs-1 with 120 parcels and one worker.
+2. Runner.advance asks again. The proposal cites obs-1. policy.evaluate allows one increment. Parcel.apply sets the worker count to two and increments its generation.
+3. The runner owns the clock. obs-2 at 60 seconds measures 60 parcels. obs-3 at 120 and obs-4 at 180 both measure zero. verification.streak now counts two passes. Version 5 is RESOLVED.
+4. With the frozen adapter the sixteenth observation still measures 120 at second 900. The final event records deadline and ESCALATED.
+
+For a denied proposal inspect the event rule and its cited IDs in policy.py. For a false pass inspect timestamps and units in verification.py. For a stale checkpoint inspect MemoryStore.commit in runner.py. For an unexpected trajectory inspect the net rate in Parcel.read.

@@ -36,3 +36,11 @@ The model must accept required tool choice and respond to a tool result. Chat en
 The config module selects credentials. The binding module scopes one client to the two smoke turns. For a new native protocol, register a trusted endpoint and credential variable in config.py, implement the matching Strands binding in binding.py and run the same contract tests. No arbitrary module loading or fallback is supported.
 
 Use [operator tests](TESTING.md) and the [AWS checklist](docs/aws-setup.md) before proceeding.
+
+## Phase 2 · 2026-12-18 · Offline replay
+
+From the repository root after the [initial setup](TESTING.md), run `make check-2` or `make replay CASE=parcel-backlog`. Python 3.12's tomllib loads environments/parcel-sim/manifest.toml. The CLI accepts parcel-backlog and parcel-frozen. bootstrap.build checks the trusted registry and rejects inconsistent tool names, units, capacity and invalid windows. No .env settings are needed.
+
+The defaults start with 120 parcels, one arrival and one parcel processed per worker per second. One worker can increase by one up to three. Success requires two consecutive samples strictly below ten, 60 virtual seconds apart. Limits are 12 decisions, 20 reads, two changes and 900 seconds. The policy requires the most recent observation and matching generation. No change is possible after a terminal state.
+
+The JSON output includes mode, provider, case, status, turns, reads, changes, elapsed_seconds, passes and versioned timeline. An ESCALATED incident is a valid replay output. Invalid CLI arguments return nonzero. Add adapters in bootstrap.REGISTRY with scoped read/apply methods, an isolated clock, provider and contract tests. The current objective handles one integer metric. See the [branch report](docs/branches/phase-2.md).

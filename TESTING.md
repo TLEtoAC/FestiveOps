@@ -68,3 +68,17 @@ Only use a custom endpoint you trust with that provider's key. A compatible API 
 Expect one JSON line with live mode, disabled execution, UTC time, selected provider, requested and returned model IDs, sample and matching observation and reply. Retain only that line. Missing credentials must fail before network access. For authentication failures check the selected project and key. For protocol failures check tool support and exact returned model version. Avoid repeated paid retries. No live provider has been verified yet.
 
 Complete the [AWS preflight](docs/aws-setup.md) separately before any deployment.
+
+## Phase 2 · Offline acceptance
+
+Run from the repository root with the Phase 1 environment. No AWS, model credentials or real parcels are involved.
+
+```sh
+make check-2
+make replay CASE=parcel-backlog
+make replay CASE=parcel-frozen
+```
+
+1. Confirm the first report says replay and scripted. Find obs-1 at 120 parcels, allow_increment citing obs-1 and one change. Confirm obs-2 is 60 and obs-3 and obs-4 are zero. RESOLVED must occur at 180 virtual seconds.
+2. In the frozen report look for zero passes, one change and ESCALATED at 900 seconds. The CLI returns success because this is the expected incident outcome.
+3. Run either case again. Values and event order should repeat. No manual reset is needed. The suite also exercises invalid evidence and policy denial.

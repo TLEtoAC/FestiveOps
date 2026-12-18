@@ -1,0 +1,28 @@
+# Simulator | Offline parcel replay | Register a bounded worker pool and backlog SLO
+adapter = "parcel"
+
+[objective]
+target = "parcel_queue"
+unit = "parcels"
+read = "backlog"
+action = "set_workers"
+below = 10
+windows = 2
+window_seconds = 60
+max_capacity = 3
+max_turns = 12
+max_reads = 20
+max_changes = 2
+deadline_seconds = 900
+
+# The simulator independently limits its supported operations and pool size.
+[simulation]
+target = "parcel_queue"
+unit = "parcels"
+read = "backlog"
+action = "set_workers"
+max_capacity = 3
+initial_workers = 1
+start_backlog = 120
+arrivals_per_second = 1
+parcels_per_worker_second = 1

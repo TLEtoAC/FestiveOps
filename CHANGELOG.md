@@ -25,3 +25,9 @@
 ## 2026-12-18 08:42 UTC · Phase 1 · Codex · Operator override
 
 The operator deferred live testing after two timeouts and requested continued development. See [the gate record](docs/branches/phase-1.md). Budget verification still precedes deployment.
+
+## 2026-12-18 08:48 UTC · Phase 2 · Codex · No live model
+
+- S2 implemented the parcel simulator and virtual clock for deterministic incident reproduction.
+- C2 added typed decisions, registry, policy, independent verification, version checks, replay CLI and CI under [ADR 004](DECISIONS.md).
+- R2 found negative counts could produce false recovery. C2 closed the defect with validation and a regression test. No failovers. See [branch evidence](docs/branches/phase-2.md).
