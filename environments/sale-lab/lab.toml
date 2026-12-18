@@ -1,0 +1,16 @@
+# Lab | Initial calibration settings for a disposable two-AZ sale experiment
+stack = "FestiveOps-Sale"
+port = 8080
+task_cpu = 512
+task_memory_mib = 1024
+checkout_work = 1000000
+payment_timeout_ms = 3000
+slow_payment_ms = 1500
+baseline_users = 5
+surge_users = 40
+spawn_rate = 5
+run_seconds = 300
+window_seconds = 60
+p95_ms_max = 800
+cpu_percent_max = 75
+failed_requests_max = 0

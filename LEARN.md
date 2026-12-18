@@ -29,3 +29,9 @@ PF-04 now maps to src/festiveops/adapters/llm/config.py. A missing provider stop
 4. With the frozen adapter the sixteenth observation still measures 120 at second 900. The final event records deadline and ESCALATED.
 
 For a denied proposal inspect the event rule and its cited IDs in policy.py. For a false pass inspect timestamps and units in verification.py. For a stale checkpoint inspect MemoryStore.commit in runner.py. For an unexpected trajectory inspect the net rate in Parcel.read.
+
+## Phase 3 · 2026-12-18 · Local test trace
+
+CheckoutTest.duplicateOrder posts the same demo key twice. Checkout.checkout looks up orderId using a consistent read. The first call invokes synthetic authorization and stores a row with attribute_not_exists. The second call finds the row. Both HTTP responses are 200 and the test observes one authorization. This test uses a stub.
+
+For 503 inspect Checkout.unavailable and the dependency field. For a missing customer count inspect Window.record and Window.data in lab/load/metrics.py. For an apparently successful deployment that still uses normal payment inspect verify_services in infra/operator.py. For missing ALB registrations inspect the listener targets, task port and security group paths in infra/sale.py.

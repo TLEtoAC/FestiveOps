@@ -38,3 +38,9 @@ flowchart TD
 ```
 
 Each advance commits one version and event. A failed sample resets the streak. Invalid observations or failed ports escalate. Terminal calls are inert. The CLI prints the timeline. Restarting runs a new simulation from the manifest.
+
+## Phase 3 · 2026-12-18 · Proposed cloud path with locally tested components
+
+The operator validates scope and account, then synthesizes an account-bound assembly for CDK deployment. Baseline and injection require matching owner, profile digest, service counts and target health. A one-off Locust task posts synthetic requests to the internal ALB. Checkout reads the order first, calls synthetic payment over Service Connect and inserts conditionally. A repeated key returns the same completion. Failed payment returns 503.
+
+Complete UTC minutes go to CloudWatch, including separate probe timing. Reset restores normal capacity and verifies the actual revision. A failed launch can leave a fault active. Inspect before resetting. A process restart cannot resume a launch automatically. No cloud path or alarm has been observed yet.

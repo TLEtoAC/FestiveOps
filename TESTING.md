@@ -82,3 +82,26 @@ make replay CASE=parcel-frozen
 1. Confirm the first report says replay and scripted. Find obs-1 at 120 parcels, allow_increment citing obs-1 and one change. Confirm obs-2 is 60 and obs-3 and obs-4 are zero. RESOLVED must occur at 180 virtual seconds.
 2. In the frozen report look for zero passes, one change and ESCALATED at 900 seconds. The CLI returns success because this is the expected incident outcome.
 3. Run either case again. Values and event order should repeat. No manual reset is needed. The suite also exercises invalid evidence and policy denial.
+
+## Phase 3 · Local sale checks
+
+Use Java 21 and Maven 3.9 with the existing Python setup. Initial Maven dependency resolution requires network access. Docker is needed for image checks.
+
+```sh
+make check-3
+docker build --platform linux/amd64 -t festiveops-shop:phase3 lab/shop
+docker build --platform linux/amd64 -t festiveops-load:phase3 lab/load
+docker image inspect festiveops-shop:phase3 festiveops-load:phase3 --format '{{.Architecture}} {{.Os}}'
+```
+
+Expect passing Python and Java suites, both replay outcomes, two amd64 Linux images and a local sale template under cdk.sale.out. The Java suite uses MockMvc and a fake order store. No live credentials are required.
+
+## Phase 3 · Paid AWS verification pending
+
+Complete the [cost and access checklist](docs/aws-setup.md) before this section. Use the intended sandbox profile, CDK v2 CLI, a bootstrapped account/Region, a cleanup reminder and a single operator. Confirm the stack name in environments/sale-lab/lab.toml. Set LAB_ACCOUNT to the independently verified sandbox account, LAB_REGION to the approved Region, LAB_OWNER to your owner tag, LAB_CONFIRM to the stack name and LAB_EXPIRES to an ISO 8601 timestamp with UTC offset within four hours. Only after reviewing costs set LAB_BUDGET_REVIEWED=yes. Export these in the operator shell. Never supply model keys to the lab.
+
+1. Run `make synth-sale`. Inspect the template and IAM changes. Run `make lab-up` only for an approved disposable deployment. Review the CDK prompt. Verify three stable services and one healthy ALB target.
+2. Run `make baseline`. The driver waits for its task to stop. Inspect at least three whole UTC minutes. Require at least 100 attempts per minute, completed plus failed equal attempted, probe success one, heartbeat one, ALB p95 at most 0.8 seconds and failed fraction at most 0.01. The baseline driver additionally rejects any failure. Inspect checkout log streams per task. Driver completion alone cannot verify these objectives.
+3. Run one of `make inject CASE=surge`, `make inject CASE=payment-down` or `make inject CASE=slow-payment`. Save timestamps, target counts, CPU, latency, errors and completed orders. Surge should increase saturation. Zero payment capacity should produce checkout errors. Slow payment should raise latency without requiring high checkout CPU. These are hypotheses awaiting calibration.
+4. After each case run `make demo-reset` then `make baseline`. Repeat each case twice. Inspect the recorded measurements and alarms. Reject missing samples. If a fault command fails, inspect the actual ECS state before retrying and reset once the driver stops. Never modify shared infrastructure.
+5. Export evidence before deletion. Set LAB_DELETE to the full approved CloudFormation stack ID from the console, then run `make lab-down`. Verify the lab services, ALB, ENIs, orders table and log group are gone. Review residual ECR and bootstrap storage. Do not delete shared resources.

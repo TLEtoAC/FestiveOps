@@ -40,3 +40,13 @@
 **Alternatives considered.** Wall-clock sleeps slow tests. External persistence adds deployment dependencies before the concurrency phase.
 
 **Consequences.** Replays are repeatable, with an ordered event for each checkpoint. Process exit discards state. No concurrent claims, crash recovery or live dispatch are supported in this version.
+
+## ADR 005 · Phase 3 · 2026-12-18 · Disposable sale workload
+
+**Context.** Isolate synthetic checkout orders and operator experiments from incident authority.
+
+**Decision.** Use a dedicated opt-in workload stack with internal ALB, two public subnets and task public addresses for outbound HTTPS. Restrict inbound paths by security group. Give only checkout conditional order storage access. Keep all fault controls in a separate operator process.
+
+**Alternatives considered.** A NAT gateway or private service endpoints add standing hourly charges for a short trial. A shared orders and incident table would couple application and control access.
+
+**Consequences.** Public IPv4 is billed. No direct internet ingress is permitted. CDK asset repositories can outlive the stack. A single operator must supervise expiry and teardown. The standby is provisioned for later routing work.

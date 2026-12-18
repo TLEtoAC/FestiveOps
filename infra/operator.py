@@ -1,0 +1,152 @@
+"""Lab operator | Restrict manual experiments to a tagged, disposable sale stack."""
+
+import argparse
+import os
+import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import boto3
+
+from aws_cdk import Environment
+
+from .sale import digest, settings, synthesize
+
+FAULTS = ("surge", "payment-down", "slow-payment")
+
+
+def authorize(env, stack, now):
+    """Require explicit account, region, owner and lab opt-in before network operations."""
+    if (env.get("LAB_CONFIRM") != stack or not env.get("LAB_OWNER")
+            or not env.get("LAB_ACCOUNT") or not env.get("LAB_REGION")):
+        raise ValueError("Set LAB_CONFIRM to the configured stack and specify LAB_ACCOUNT, LAB_REGION and LAB_OWNER")
+    if env.get("LAB_ACTION") == "lab-up":
+        expiry = datetime.fromisoformat(env["LAB_EXPIRES"])
+        if not now < expiry <= now + timedelta(hours=4):
+            raise ValueError("Specify a timezone-aware expiry within four hours")
+        if env.get("LAB_BUDGET_REVIEWED") != "yes":
+            raise ValueError("Review budget, coverage and cleanup before deployment")
+
+
+def outputs(stack, owner):
+    """Read approved stack outputs, rejecting foreign or incomplete deployments."""
+    tags = {tag["Key"]: tag["Value"] for tag in stack.get("Tags", [])}
+    if tags.get("Owner") != owner or tags.get("Purpose") != "synthetic-sale-lab":
+        raise ValueError("unexpected lab ownership")
+    if stack["StackStatus"] not in {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}:
+        raise ValueError("stack is not stable")
+    return {item["OutputKey"]: item["OutputValue"] for item in stack["Outputs"]}
+
+
+def verify_services(ecs, cluster, services, definition, count):
+    """Reject rolled-back experiments and unexpected running or desired counts."""
+    result = ecs.describe_services(cluster=cluster, services=services)
+    actual = {item["serviceName"]: item for item in result["services"]}
+    if set(actual) != set(services):
+        raise ValueError("missing lab service")
+    for index, name in enumerate(services):
+        item = actual[name]
+        expected = count if index == 0 else 1
+        if (item["desiredCount"] != expected or item["runningCount"] != expected
+                or (index == 0 and item["taskDefinition"] != definition)):
+            raise ValueError("unexpected service state, inspect rollback and reset")
+
+
+def operate(action, case, env):
+    """Deploy, reset or start one synthetic run. AWS errors propagate without fallback.
+
+    Single operator only. Wait for the previous driver to exit before a new
+    experiment. Do not retry an uncertain deployment or launch without inspection.
+    """
+    cfg = settings()
+    now = datetime.now(UTC)
+    authorize(dict(env, LAB_ACTION=action), cfg.stack, now)
+    session = boto3.Session(region_name=env["LAB_REGION"])
+    if session.client("sts").get_caller_identity()["Account"] != env["LAB_ACCOUNT"]:
+        raise ValueError("unexpected AWS account")
+    cf = session.client("cloudformation")
+    if action == "lab-up":
+        # An existing stack must never be adopted by this one-off deployment.
+        try:
+            cf.describe_stacks(StackName=cfg.stack)
+        except cf.exceptions.ClientError as error:
+            detail = error.response["Error"]
+            if detail["Code"] != "ValidationError" or "does not exist" not in detail["Message"]:
+                raise
+        else:
+            raise ValueError("stack already exists")
+        assembly = Path("cdk.sale.out")
+        synthesize(cfg, assembly, env["LAB_OWNER"], env["LAB_EXPIRES"],
+                   Environment(account=env["LAB_ACCOUNT"], region=session.region_name))
+        subprocess.run(["cdk", "deploy", "--app", str(assembly), cfg.stack, "--require-approval", "any-change"],
+                       env=dict(env, AWS_REGION=session.region_name, AWS_DEFAULT_REGION=session.region_name),
+                       check=True)
+        return
+
+    stack, = cf.describe_stacks(StackName=cfg.stack)["Stacks"]
+    out = outputs(stack, env["LAB_OWNER"])
+    cluster = out["ClusterName"]
+    ecs = session.client("ecs")
+    if ecs.list_tasks(cluster=cluster, startedBy="festiveops-lab")["taskArns"]:
+        raise ValueError("driver still active")
+    if action == "lab-down":
+        if env.get("LAB_DELETE") != stack["StackId"]:
+            raise ValueError("confirm the full stack ID in LAB_DELETE after exporting evidence")
+        cf.delete_stack(StackName=stack["StackId"])
+        cf.get_waiter("stack_delete_complete").wait(StackName=stack["StackId"])
+        return
+    primary = out["PrimaryService"]
+    services = [primary, out["CheckoutService"], out["StandbyService"]]
+    waiter = ecs.get_waiter("services_stable")
+    if action == "demo-reset":
+        ecs.update_service(cluster=cluster, service=primary, taskDefinition=out["NormalTask"], desiredCount=1)
+        ecs.update_service(cluster=cluster, service=out["CheckoutService"], desiredCount=1)
+        waiter.wait(cluster=cluster, services=services)
+        verify_services(ecs, cluster, services, out["NormalTask"], 1)
+        return
+    if action not in {"inject", "baseline"} or (action == "inject" and case not in FAULTS):
+        raise ValueError("invalid experiment")
+    if out["ProfileDigest"] != digest(cfg):
+        raise ValueError("local profile differs from the deployed lab")
+    expiry = next(tag["Value"] for tag in stack["Tags"] if tag["Key"] == "Expires")
+    if now + timedelta(seconds=cfg.run_seconds) >= datetime.fromisoformat(expiry):
+        raise ValueError("insufficient experiment time before cleanup")
+    waiter.wait(cluster=cluster, services=services)
+    verify_services(ecs, cluster, services, out["NormalTask"], 1)
+    targets = session.client("elbv2").describe_target_health(TargetGroupArn=out["Targets"])
+    if [t["TargetHealth"]["State"] for t in targets["TargetHealthDescriptions"]] != ["healthy"]:
+        raise ValueError("expected one healthy checkout target")
+    users = cfg.baseline_users
+    if action == "inject":
+        if case == "surge":
+            users = cfg.surge_users
+        else:
+            change = {"desiredCount": 0} if case == "payment-down" else {"taskDefinition": out["SlowTask"]}
+            ecs.update_service(cluster=cluster, service=primary, **change)
+            waiter.wait(cluster=cluster, services=[primary])
+            verify_services(ecs, cluster, services, change.get("taskDefinition", out["NormalTask"]),
+                            change.get("desiredCount", 1))
+    if datetime.now(UTC) + timedelta(seconds=cfg.run_seconds) >= datetime.fromisoformat(expiry):
+        raise ValueError("lab expiry too close, reset before cleanup")
+    result = ecs.run_task(cluster=cluster, taskDefinition=out["DriverTaskArn"], launchType="FARGATE",
+        startedBy="festiveops-lab", networkConfiguration={"awsvpcConfiguration": {
+            "subnets": out["Subnets"].split(","), "securityGroups": [out["DriverGroup"]],
+            "assignPublicIp": "ENABLED"}}, overrides={"containerOverrides": [
+                {"name": "Driver", "environment": [{"name": "USERS", "value": str(users)},
+                 {"name": "REQUIRE_HEALTHY", "value": str(action == "baseline").lower()}]}]})
+    if result["failures"] or len(result["tasks"]) != 1:
+        raise RuntimeError("driver launch failed, inspect the service and reset before retry")
+    arn = result["tasks"][0]["taskArn"]
+    print("Driver started", arn, flush=True)
+    ecs.get_waiter("tasks_stopped").wait(cluster=cluster, tasks=[arn],
+        WaiterConfig={"Delay": 10, "MaxAttempts": cfg.run_seconds // 10 + 60})
+    task, = ecs.describe_tasks(cluster=cluster, tasks=[arn])["tasks"]
+    if not any(c["name"] == "Driver" and c.get("exitCode") == 0 for c in task["containers"]):
+        raise RuntimeError("driver failed, inspect its logs")
+    print("Review complete minutes in", out["MetricNamespace"], "and", out["LogGroupName"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["lab-up", "lab-down", "demo-reset", "baseline", "inject"])
+    operate(parser.parse_args().action, os.getenv("CASE"), os.environ)

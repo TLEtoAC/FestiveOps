@@ -31,3 +31,9 @@ The operator deferred live testing after two timeouts and requested continued de
 - S2 implemented the parcel simulator and virtual clock for deterministic incident reproduction.
 - C2 added typed decisions, registry, policy, independent verification, version checks, replay CLI and CI under [ADR 004](DECISIONS.md).
 - R2 found negative counts could produce false recovery. C2 closed the defect with validation and a regression test. No failovers. See [branch evidence](docs/branches/phase-2.md).
+
+## 2026-12-18 09:11 UTC · Phase 3 · Codex · No live model
+
+- L3 implemented the synthetic shop and tested idempotency and failures. O3 built the traffic driver and complete-minute accounting.
+- I3 added the isolated CDK workload, operator commands and local checks under [ADR 005](DECISIONS.md).
+- R4 and I3 addressed account binding, profile drift, expiry, rollback and baseline evidence. No failovers. [Phase 3 report](docs/branches/phase-3.md) records outstanding AWS gates.
