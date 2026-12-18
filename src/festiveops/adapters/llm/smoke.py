@@ -1,84 +1,28 @@
-"""Integration | Verify an explicit Astra binding with a single synthetic read."""
+"""Integration | Prove one live tool exchange with a fresh synthetic observation."""
 
 import asyncio
 import json
 import os
 import secrets
-from types import SimpleNamespace
-
-import openai
 from datetime import UTC, datetime
 
-from strands.models.openai_responses import OpenAIResponsesModel
+from .binding import bind
+from .config import configure
 
 SPEC = {"name": "sample", "description": "Return a fresh synthetic value.",
         "inputSchema": {"json": {"type": "object", "properties": {}, "additionalProperties": False}}}
 
 
-def configure(env):
-    """Build a stateless Strands client from process settings or fail before I/O."""
-    key = env.get("OPENAI_API_KEY", "").strip()
-    if not key:
-        raise ValueError("OPENAI_API_KEY is required for live Astra")
-    model = env.get("ASTRA_MODEL")
-    # Only the operator-approved identity may be selected, even by configuration.
-    if model != "gpt-6.3-astra":
-        raise ValueError("ASTRA_MODEL must select GPT-6.3 Astra")
-    if env.get("OPENAI_BASE_URL"):
-        raise ValueError("Remove OPENAI_BASE_URL for the direct Astra smoke test")
-    return model, key
-
-
-class _Responses:
-    """Guard raw events before Strands aggregates calls by their provider ID."""
-
-    def __init__(self, api, model):
-        self.api = api
-        self.model = model
-        self.turn = 0
-
-    async def create(self, **request):
-        """Open one validated response stream per turn or fail before excess calls."""
-        self.turn += 1
-        if self.turn > 2 or request["model"] != self.model:
-            raise ValueError("Unexpected model request")
-        stream = await self.api.create(**request)
-        return self._events(stream)
-
-    async def _events(self, stream):
-        count = 0
-        try:
-            async for event in stream:
-                if event.type == "response.output_item.added" and event.item.type == "function_call":
-                    count += 1
-                    if count > 1 or self.turn != 1 or not event.item.call_id:
-                        raise ValueError("Unexpected tool batch")
-                if event.type == "response.completed":
-                    if event.response.model != self.model:
-                        raise ValueError("Model identity mismatch")
-                    yield event
-                    return
-                if event.type == "response.incomplete":
-                    raise ValueError("Incomplete response")
-                yield event
-            raise ValueError("Stream ended before completion")
-        finally:
-            await (getattr(stream, "close", None) or stream.aclose)()
-
-
-async def run(model, key):
-    """Use one scoped API client for two turns and close it on success or failure."""
-    async with openai.AsyncOpenAI(api_key=key, max_retries=0) as api:
-        client = SimpleNamespace(responses=_Responses(api.responses, model))
-        binding = OpenAIResponsesModel(model_id=model, client=client,
-                                       params={"store": False, "parallel_tool_calls": False})
-        return await exchange(binding)
+async def run(settings):
+    """Open the selected binding for a bounded synthetic exchange, propagating errors."""
+    async with bind(settings) as model:
+        return await exchange(model)
 
 
 async def exchange(model):
     """Run two bounded turns and return the fresh value only on exact agreement.
 
-    Accept a Strands Responses model. Each turn may take at most 15 seconds.
+    Accept a Strands model. Each turn may take at most 15 seconds.
     No infrastructure tools are installed. Protocol and timeout errors propagate.
     """
     messages = [{"role": "user", "content": [{"text":
@@ -126,10 +70,10 @@ if __name__ == "__main__":
     except ValueError as error:
         raise SystemExit(str(error)) from None
     try:
-        observed = asyncio.run(run(*client))
+        observed = asyncio.run(run(client))
     except Exception as error:
         # Never include raw SDK messages or provider payloads in evidence.
-        raise SystemExit(f"Astra smoke blocked ({type(error).__name__})") from None
+        raise SystemExit(f"Provider smoke blocked ({type(error).__name__})") from None
     print(json.dumps(dict(utc=datetime.now(UTC).isoformat(), mode="live", execution=False,
-                          model=os.environ["ASTRA_MODEL"], tool=SPEC["name"],
+                          provider=client.provider, model=client.model, response_model=client.expected_model, tool=SPEC["name"],
                           observation=observed, reply=observed)))

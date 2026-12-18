@@ -39,3 +39,11 @@ Use [TESTING.md](../../TESTING.md) for setup and exact commands. make doctor rep
 make smoke-astra exited before network access because OPENAI_API_KEY was absent. The operator selected GPT-6.3 Astra and authorized Codex engineering. No live exchange, credit confirmation or budget approval is recorded. No session failovers. Architect verdict **BLOCKED** pending live proof and cost checks. No Phase 2 work or merge.
 
 Final offline run passed 25 tests in 3.33 seconds. Independent R1 rerun passed 25 in 3.77 seconds and confirmed the three findings were resolved. Timing excludes standalone synthesis. The negative credential check again exited as expected.
+
+## Provider revision · 2026-12-18 · BLOCKED
+
+[ADR 003](../../DECISIONS.md) supersedes the Astra restriction above. The new src/festiveops/adapters/llm modules separate configuration, transport and challenge validation. Makefile, .env.example and doctor expose the selection. tests/test_astra.py retains Responses regression coverage. tests/test_providers.py exercises Gemini, compatible endpoints, version IDs, credential isolation and protocol errors. The five root records now cover that flow, its rationale, setup and debugging.
+
+R3 verified signature forwarding offline and identified ambient header leakage. The integration now rejects conflicting SDK variables before opening the client and disables HTTP redirects. No failover occurred. make check-1 synthesized both unchanged stacks and passed 51 tests in 3.65 seconds excluding standalone synthesis. The zsh snippet passed syntax validation. Missing provider, OpenAI key and Gemini key all stopped before network access. No live keys were present.
+
+Follow [TESTING.md](../../TESTING.md) for make smoke-llm and [AWS setup](../aws-setup.md) for the separate cloud gate. No AWS changes or deployments. Architect verdict remains **BLOCKED** pending the selected provider's live exchange and AWS cost confirmation.

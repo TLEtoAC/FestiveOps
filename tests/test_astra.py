@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from festiveops.adapters.astra.smoke import configure, run
+from festiveops.adapters.llm.smoke import configure, run
 
 
-@pytest.mark.parametrize("env", [{}, {"OPENAI_API_KEY": "fixture", "ASTRA_MODEL": "other"},
-                                  {"OPENAI_API_KEY": "fixture", "ASTRA_MODEL": "gpt-6.3-astra",
+@pytest.mark.parametrize("env", [{}, {"LLM_PROVIDER": "openai", "OPENAI_API_KEY": "fixture", "LLM_MODEL": ""},
+                                  {"LLM_PROVIDER": "openai", "OPENAI_API_KEY": "fixture", "LLM_MODEL": "gpt-6.3-astra",
                                    "OPENAI_BASE_URL": "override"}])
 def test_fail_closed(env):
-    """Reject missing credentials, other models and endpoint overrides locally."""
+    """Reject missing credentials, missing models and endpoint overrides locally."""
     with pytest.raises(ValueError):
         configure(env)
 
@@ -22,7 +22,7 @@ def test_fail_closed(env):
 @pytest.mark.parametrize("case", ["success", "parallel", "arguments", "wrong", "duplicate", "identity", "truncated"])
 def test_exchange(monkeypatch, case):
     """Exercise both turns in memory, rejecting batch calls and mismatched replies."""
-    model = configure({"OPENAI_API_KEY": "fixture", "ASTRA_MODEL": "gpt-6.3-astra"})
+    model = configure({"LLM_PROVIDER": "openai", "OPENAI_API_KEY": "fixture", "LLM_MODEL": "gpt-6.3-astra"})
     requests = []
 
     async def _events():
@@ -57,8 +57,8 @@ def test_exchange(monkeypatch, case):
     monkeypatch.setattr("openai.AsyncOpenAI", lambda **kwargs: client)
     monkeypatch.setattr("secrets.token_hex", lambda size: "fixture-value")
     if case == "success":
-        assert asyncio.run(run(*model)) == "fixture-value"
+        assert asyncio.run(run(model)) == "fixture-value"
     else:
         with pytest.raises(ValueError):
-            asyncio.run(run(*model))
+            asyncio.run(run(model))
     assert len(requests) == (1 if case in ("parallel", "arguments", "duplicate", "identity", "truncated") else 2)

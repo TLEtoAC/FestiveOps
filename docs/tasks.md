@@ -7,3 +7,12 @@ Base 91def74. User approved parallel Codex engineering in place of Astra enginee
 | C1 | Core | src/festiveops/core/, tests/test_core.py | Pydantic v2. Minimal DecisionProvider fixture, replay only, pytest tests/test_core.py |
 | A1 | Integrator | remaining files | provider smoke, locking, CI, docs, make check-1 after L1 and C1 |
 | R1 | Red Team | read only | review integrated tree after L1 C1 A1, identify gate blockers and test gaps, inspect make check-1 |
+
+## Phase 1 provider revision · 2026-12-18
+
+Base 01995fa. Operator replaced Astra exclusivity with user-selected LLMs. Same constraints as above, silence deadline 08:25 UTC.
+
+| Task | Role | Ownership | Dependencies and acceptance |
+|---|---|---|---|
+| A3 | Integrator | provider bindings, tests, commands, knowledge artifacts | OpenAI, Gemini and compatible endpoint selection, make check-1 |
+| R3 | Red Team | read only | review credential routing and protocol enforcement after A3 binding changes, report concerns |

@@ -13,10 +13,26 @@ Follow [setup and test instructions](TESTING.md). uv 0.14.0 generates uv.lock fr
 |---|---|
 | festiveops.doctor | Reports architecture, versions and credential presence without values |
 | festiveops.core.contracts and ports | Pydantic 2.14.4 rejects unknown fields. DecisionProvider returns one read using an absolute monotonic deadline in seconds |
-| festiveops.adapters.astra.smoke | Strands 1.70.0 with OpenAI 3.73.0. Direct Responses API, explicit ASTRA_MODEL and OPENAI_API_KEY, 15 seconds per turn, no automatic OpenAI client retries |
+| festiveops.adapters.llm.smoke | Strands 1.70.0 with OpenAI 3.73.0. Responses and Chat Completions bindings, 15 seconds per turn, no automatic OpenAI client retries |
 | infra.app | CDK 2.279.0 builds CloudFormation templates offline. boto3 1.45.3 is available for later AWS adapters |
 | tests | Core replay, simulated provider streams, template assertions, header, docstring and link checks |
 
-Environment settings are read from the process. The example file is never sourced automatically. Only gpt-6.3-astra is approved. Endpoint overrides are rejected. There is no write mode or public incident API. Keep credentials outside Git. A new provider must implement the port, validate tool scope and deadlines and pass replay tests before registration.
+Environment settings are read from the process. The example file is never sourced automatically. Select one provider per run using the table below. There is no write mode or public incident API. Keep credentials outside Git. A new provider must implement the port, validate tool scope and deadlines and pass replay tests before registration.
 
 Run `make synth` to regenerate cdk.out. FESTIVEOPS_STACK_PREFIX defaults to FestiveOps and accepts up to 119 letters, digits or hyphens beginning with a letter. FESTIVEOPS_REPORT_DAYS defaults to 7 days within 1–365. Generated templates and .venv are disposable local output. No cloud cleanup is needed. Templates retain storage on deletion, so future deployments need explicit storage cleanup.
+
+## Phase 1 provider revision · 2026-12-18
+
+Select LLM_PROVIDER and LLM_MODEL in the worker environment. The current executable is the smoke test. The incident worker is future work.
+
+| LLM_PROVIDER | Credential | API contract |
+|---|---|---|
+| openai | OPENAI_API_KEY | OpenAI Responses streaming with function calls |
+| gemini | GEMINI_API_KEY | [Google's OpenAI compatibility API](https://ai.google.dev/gemini-api/docs/openai) with tool signatures |
+| compatible | LLM_API_KEY | Operator-controlled LLM_BASE_URL ending at the HTTPS API root, bearer authentication and Chat Completions |
+
+The model must accept required tool choice and respond to a tool result. Chat endpoints must return one choice, function name, ID, JSON argument string and finish reasons tool_calls then stop. If an alias resolves to a different ID, set LLM_RESPONSE_MODEL to the exact expected response ID. Both responses are checked. Do not accept arbitrary response IDs. Names are configuration, never derived from alerts.
+
+The config module selects credentials. The binding module scopes one client to the two smoke turns. For a new native protocol, register a trusted endpoint and credential variable in config.py, implement the matching Strands binding in binding.py and run the same contract tests. No arbitrary module loading or fallback is supported.
+
+Use [operator tests](TESTING.md) and the [AWS checklist](docs/aws-setup.md) before proceeding.

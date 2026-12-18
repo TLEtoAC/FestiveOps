@@ -15,3 +15,9 @@
 - L1 synthesized S3 and ECR foundations to review exposure before deployment.
 - A1 added the explicit Strands smoke path and [operator tests](TESTING.md) to verify a fresh tool result.
 - R1 and A1 closed duplicate call ID, metadata and identity review findings in replay. The [branch report](docs/branches/phase-1.md) records open live and cost checks. No failovers.
+
+## 2026-12-18 08:12 UTC · Phase 1 · Codex · Provider revision
+
+- A3 replaced the exclusive runtime binding with explicit provider selection under [ADR 003](DECISIONS.md), retaining the Astra shortcut.
+- R3 found ambient OpenAI headers could reach a third-party API. A3 added configuration and connection checks, disabled redirects and added regression tests.
+- A3 updated all five knowledge documents, the [test guide](TESTING.md) and [AWS checklist](docs/aws-setup.md). Live proof and billing confirmation remain open. No failover.

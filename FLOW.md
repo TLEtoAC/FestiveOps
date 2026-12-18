@@ -14,3 +14,7 @@ flowchart TD
 ```
 
 The offline path and missing credential branch ran. Replay also exercised the exchange with synthetic streams. The smoke process has no persistent state. A restart creates a fresh challenge. No worker runs yet.
+
+## Phase 1 revision · 2026-12-18
+
+The diagram's smoke entry is now make smoke-llm. The operator selects a provider, model and corresponding credential. configure rejects conflicting settings. bind chooses Responses for OpenAI or Chat Completions for Gemini and compatible endpoints. Each validates both provider responses before reporting success. No automatic fallback occurs. The Astra shortcut remains available.

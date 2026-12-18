@@ -20,3 +20,13 @@
 **Alternatives considered.** Relying on a ChatGPT session does not establish API credentials. Live-only tests would lose deterministic fault coverage.
 
 **Consequences.** Live calls require a separately configured API project. No provider fallback. No gate approval from simulated output.
+
+## ADR 003 · Phase 1 · 2026-12-18 · Operator-selected models
+
+**Context.** The operator requested Gemini, GPT and other providers. This supersedes the Astra-only runtime clauses in ADR 001, ADR 002 and the original plan.
+
+**Decision.** Validate one explicitly configured provider and model per run. Require live tool evidence for the selected binding. Preserve all unrelated phase gates.
+
+**Alternatives considered.** Automatic fallback would change credential routing and evaluation provenance. A native SDK per vendor would add dependencies for providers already offering a common interface.
+
+**Consequences.** A compatible API key and model ID are required. Other protocols need dedicated adapters. Report provider identity for every trial.
