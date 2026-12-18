@@ -44,3 +44,5 @@ Each advance commits one version and event. A failed sample resets the streak. I
 The operator validates scope and account, then synthesizes an account-bound assembly for CDK deployment. Baseline and injection require matching owner, profile digest, service counts and target health. A one-off Locust task posts synthetic requests to the internal ALB. Checkout reads the order first, calls synthetic payment over Service Connect and inserts conditionally. A repeated key returns the same completion. Failed payment returns 503.
 
 Complete UTC minutes go to CloudWatch, including separate probe timing. Reset restores normal capacity and verifies the actual revision. A failed launch can leave a fault active. Inspect before resetting. A process restart cannot resume a launch automatically. No cloud path or alarm has been observed yet.
+
+Phase 3 review · 2026-12-18. The read-only preflight collects independent account checks before the existing operator path. The current run stopped before deployment due to subscription and authorization errors.

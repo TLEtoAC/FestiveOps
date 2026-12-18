@@ -37,3 +37,7 @@ The operator deferred live testing after two timeouts and requested continued de
 - L3 implemented the synthetic shop and tested idempotency and failures. O3 built the traffic driver and complete-minute accounting.
 - I3 added the isolated CDK workload, operator commands and local checks under [ADR 005](DECISIONS.md).
 - R4 and I3 addressed account binding, profile drift, expiry, rollback and baseline evidence. No failovers. [Phase 3 report](docs/branches/phase-3.md) records outstanding AWS gates.
+
+## 2026-12-18 10:20 UTC · Phase 3 · Codex · Credit ceiling
+
+Recorded USD 20 of credits-only authorization, checked access and added a redacted preflight with a regression test. Verified CDK CLI 2.1151.0 recognizes the local sale assembly. The [live gate](docs/branches/phase-3.md) remains blocked. No failover.

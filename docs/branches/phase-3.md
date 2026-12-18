@@ -34,3 +34,7 @@ Both Linux amd64 images built locally. The network-isolated driver import passed
 R4 identified ambiguous deployment scope, stale timing settings, waiter rollback and incomplete baseline checks. The live synthesis path now binds the verified account and Region, checks a configuration digest, rechecks expiry and verifies actual service state. The driver reports probe latency and rejects empty or unhealthy baseline traffic. The alternate payment revision uses a neutral name. Keep operator metadata out of future model context. No failovers.
 
 Architect verdict **BLOCKED** for live acceptance. No cloud resources were deployed. The reported credit balance does not confirm budget alerts, coverage or an approved lab spend. CDK CLI and bootstrap readiness, live per-task distribution, baseline health, two calibrated reproductions of each fault, alarm evidence, reset and teardown remain unverified. Expiry is a guard for new trials and requires supervised cleanup. No Phase 4 work or Phase 3 merge.
+
+## Phase 3 preflight follow-up · 2026-12-18
+
+The USD 20 credits-only ceiling is approved. STS succeeded in ap-south-1. CloudFormation returned OptInRequired and SSM returned SubscriptionRequiredException. Credit, budget, quota and ECS discovery reads were denied. The CDK CLI was installed locally and its list command identified the offline assembly. No deployment, bootstrap, model call or spend. The live gate remains blocked. See the [AWS checklist](../aws-setup.md).

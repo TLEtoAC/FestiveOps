@@ -56,3 +56,5 @@ The adapter profile in environments/sale-lab/lab.toml controls lab sizing and un
 Shop selects APP_ROLE at startup. GET /health is local liveness. POST /checkout accepts an Idempotency-Key of 1–128 letters, digits or characters in _ . : - with no body. It returns completed on success, 400 for invalid input or 503 on dependency failure. POST /pay is available only on the payment role. No real order or card data is used.
 
 infra.sale defines the stack. infra.operator runs manual, single-operator experiments. Driver exits and deployment waiters do not prove recovery. The current control plane has no automatic teardown or incident-handling authority.
+
+Phase 3 update · 2026-12-18. Use `npm install --prefix .venv/cdk-cli --ignore-scripts --no-audit --no-fund --save-exact aws-cdk@2.1151.0` to reproduce the local CLI. The operator prefers this binary and otherwise searches PATH. After `make synth-sale`, run `.venv/cdk-cli/node_modules/.bin/cdk list --app cdk.sale.out --no-notices`. The local assembly listed FestiveOps-Sale. See the [preflight notes](docs/aws-setup.md).

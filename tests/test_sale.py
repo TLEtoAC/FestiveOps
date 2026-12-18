@@ -76,3 +76,21 @@ def test_rollback():
     operator.verify_services(ecs, "cluster", ["primary"], "normal", 1)
     with pytest.raises(ValueError):
         operator.verify_services(ecs, "cluster", ["primary"], "alternate", 1)
+
+
+def test_preflight_redacts_denials():
+    """Keep AWS exception messages and identity data out of read-only reports."""
+    from botocore.exceptions import ClientError
+    from infra.preflight import inspect_account
+
+    session = Mock(region_name="example")
+    session.client.return_value.get_caller_identity.return_value = {"Account": "sensitive"}
+    session.client.return_value.get_credits.side_effect = ClientError(
+        {"Error": {"Code": "AccessDeniedException", "Message": "sensitive"}}, "GetCredits")
+    session.client.return_value.describe_budgets.return_value = {"Budgets": []}
+    session.client.return_value.describe_stacks.return_value = {"Stacks": [{"StackStatus": "CREATE_COMPLETE"}]}
+    session.client.return_value.get_parameter.return_value = {"Parameter": {"Value": "example"}}
+    session.client.return_value.get_service_quota.return_value = {"Quota": {"Value": 2}}
+    report = inspect_account(session, "demo")
+    assert "sensitive" not in str(report) and "AccessDeniedException" in report.values()
+    assert report["CloudFormation"] == "CREATE_COMPLETE"

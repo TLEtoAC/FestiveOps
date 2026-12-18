@@ -78,7 +78,9 @@ def operate(action, case, env):
         assembly = Path("cdk.sale.out")
         synthesize(cfg, assembly, env["LAB_OWNER"], env["LAB_EXPIRES"],
                    Environment(account=env["LAB_ACCOUNT"], region=session.region_name))
-        subprocess.run(["cdk", "deploy", "--app", str(assembly), cfg.stack, "--require-approval", "any-change"],
+        local_cli = Path(".venv/cdk-cli/node_modules/.bin/cdk")
+        cli = str(local_cli) if local_cli.is_file() else "cdk"
+        subprocess.run([cli, "deploy", "--app", str(assembly), cfg.stack, "--require-approval", "any-change"],
                        env=dict(env, AWS_REGION=session.region_name, AWS_DEFAULT_REGION=session.region_name),
                        check=True)
         return

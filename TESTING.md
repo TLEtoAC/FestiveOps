@@ -105,3 +105,7 @@ Complete the [cost and access checklist](docs/aws-setup.md) before this section.
 3. Run one of `make inject CASE=surge`, `make inject CASE=payment-down` or `make inject CASE=slow-payment`. Save timestamps, target counts, CPU, latency, errors and completed orders. Surge should increase saturation. Zero payment capacity should produce checkout errors. Slow payment should raise latency without requiring high checkout CPU. These are hypotheses awaiting calibration.
 4. After each case run `make demo-reset` then `make baseline`. Repeat each case twice. Inspect the recorded measurements and alarms. Reject missing samples. If a fault command fails, inspect the actual ECS state before retrying and reset once the driver stops. Never modify shared infrastructure.
 5. Export evidence before deletion. Set LAB_DELETE to the full approved CloudFormation stack ID from the console, then run `make lab-down`. Verify the lab services, ALB, ENIs, orders table and log group are gone. Review residual ECR and bootstrap storage. Do not delete shared resources.
+
+## Phase 3 preflight follow-up · 2026-12-18
+
+Run `make aws-preflight` after account access changes. Check each result against the [AWS guide](docs/aws-setup.md). This command makes read-only AWS calls. Keep billing details private.

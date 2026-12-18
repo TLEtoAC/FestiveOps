@@ -36,3 +36,13 @@ For a conservative four-hour compute example, six 0.5 vCPU, 1 GiB tasks cost rou
 The deployer needs permission to assume the approved CDK bootstrap deployment and asset publishing roles. The lab operator needs STS identity, CloudFormation stack inspection, ECS list/describe/wait, ELB target health, run-task for the driver and pass-role for its exact execution and task roles. Fault and reset operations additionally need UpdateService for the lab checkout and primary only. Restrict teardown rights to the specific lab stack. No runtime task should receive operator permissions. The CDK CLI and bootstrap are deployment prerequisites, separate from the tested Python library.
 
 The expiry tag restricts new experiments. It does not automatically delete resources. Schedule a supervised cleanup before deployment. Clean up lab-specific CDK assets separately after checking for shared use.
+
+## Phase 3 credit authorization and activation checks · 2026-12-18
+
+The operator authorized up to USD 20 of eligible AWS credits total, with no authorization for out-of-pocket costs. First lab target remains below USD 5. The earlier statement about pending spend authorization is superseded. No AWS resources have been launched.
+
+Run `make aws-preflight` from the selected sandbox profile. It reports results independently and never deploys. A successful exit only means the report ran. A CloudFormation ValidationError can indicate an absent stack. Verify the specific cause before deployment. AccessDeniedException requires review of the indicated permission. OptInRequired and SubscriptionRequiredException require checking service availability and account activation separately.
+
+Check [AWS activation guidance](https://repost.aws/knowledge-center/create-and-activate-aws-account) and open CloudFormation and Systems Manager in Mumbai. If the account is already active but the subscription errors persist, contact AWS account support. Do not upgrade a plan or enable paid services solely to resolve these errors.
+
+Use an existing authorized sandbox profile or ask the account administrator to review billing:GetCredits, budgets:ViewBudget, cloudformation:DescribeStacks, ssm:GetParameter for the bootstrap parameter, ecs:ListClusters and servicequotas:GetServiceQuota. Alternatively confirm the billing details privately in the console. Verify AWS credit eligibility and expiration against the intended lab services. Review [how credits apply](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-credits.html) and budget alerts. No secrets belong in the report.

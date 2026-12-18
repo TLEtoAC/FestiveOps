@@ -50,3 +50,5 @@
 **Alternatives considered.** A NAT gateway or private service endpoints add standing hourly charges for a short trial. A shared orders and incident table would couple application and control access.
 
 **Consequences.** Public IPv4 is billed. No direct internet ingress is permitted. CDK asset repositories can outlive the stack. A single operator must supervise expiry and teardown. The standby is provisioned for later routing work.
+
+Phase 3 review · 2026-12-18. ADR 005 remains in force. The USD 20 ceiling covers eligible credits only. Account access checks precede any deployment.
