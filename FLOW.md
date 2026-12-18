@@ -3,11 +3,14 @@
 
 ```mermaid
 flowchart TD
-    A[Local tool inventory] --> B[Read AWS profile and Region]
-    B --> C[STS identity confirmed]
-    C --> D[Astra access unresolved]
-    D -. future .-> E[Live Strands tool exchange]
-    E -. future .-> F[Independent review and sign-off]
+    A[make check-1] --> B[Offline CDK synthesis]
+    B --> C[Replay and template assertions]
+    D[make smoke-astra] --> E{Configured?}
+    E -->|No| F[Exit before network]
+    E -. Yes, pending live proof .-> G[Strands requests one sample]
+    G --> H[Validate complete turn]
+    H --> I[Generate value and return tool result]
+    I --> J[Require exact echo or fail]
 ```
 
-Only the preflight ran. An initial network restriction prevented STS access. The approved retry succeeded. There is no running worker, state to resume or incident request path yet. Repeat [preflight](TESTING.md) after a profile change.
+The offline path and missing credential branch ran. Replay also exercised the exchange with synthetic streams. The smoke process has no persistent state. A restart creates a fresh challenge. No worker runs yet.

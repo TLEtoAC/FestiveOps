@@ -19,8 +19,33 @@ aws sts get-caller-identity
 3. In AWS Billing and Cost Management, check Credits for remaining balance, eligible services and expiration. Under Budgets, verify the amount, scope and notification recipients. Confirm a maximum lab spend and cleanup time before deploying. A budget notification does not stop spending.
 4. Confirm whether your Astra subscription supports programmatic model calls and tool results. Supply the transport or SDK documentation, exact model ID, endpoint if applicable, authentication scheme and name of a configured credential variable or profile. Keep keys, tokens and signed URLs out of Git and chat. An interactive coding subscription alone does not prove API access.
 
-## Acceptance evidence still needed
+## Reproduce Phase 1
 
-The planned Make targets are unavailable in this preflight revision. Once implemented, run `make doctor`, `make check-1` and `make smoke-astra`. Check that execution is disabled, an absent credential fails without fallback and a live reply uses a fresh value returned by one harmless tool. Retain only redacted provider identity, tool name, observed test value, reply and UTC time. A replay cannot establish this result.
+With Python 3.12 and Node 24 on PATH, use an isolated environment from the repository root.
 
-Record the CDK synthesis result and review permissions before any deployment. No load test or teardown is needed for the current revision.
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install uv==0.14.0
+.venv/bin/uv sync --locked --inexact
+make doctor
+make check-1
+env -u OPENAI_API_KEY make smoke-astra
+```
+
+Expect execution disabled, a passing suite and two templates under cdk.out. The final command should fail with an OPENAI_API_KEY error. This is a deliberate negative test. No model request should occur. Inspect the templates for an HTTPS denial on S3 and no IAM grants.
+
+## Live Astra check · separately billed
+
+Review the [OpenAI API quickstart](https://developers.openai.com/api/docs/quickstart) and verify project credits and [model access](https://developers.openai.com/api/docs/models/gpt-6.3-astra). Run in zsh. The hidden prompt keeps the key out of history. The subshell discards it on exit. Do not paste it into chat.
+
+```zsh
+(
+  export ASTRA_MODEL=gpt-6.3-astra
+  read -rs 'OPENAI_API_KEY?Project API key: '
+  echo
+  export OPENAI_API_KEY
+  make smoke-astra
+)
+```
+
+Expect a JSON line showing live mode, execution false, UTC time, Astra model, sample and equal fresh observation and reply. Save only that line for review. A nonzero exit, missing result or mismatched values blocks the gate. Check project permissions for authentication errors and quota for rate limits. Avoid repeated paid retries. Report the redacted result and confirmation of the AWS budget review. Do not deploy either template.

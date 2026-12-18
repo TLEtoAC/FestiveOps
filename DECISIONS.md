@@ -10,3 +10,13 @@
 **Alternatives considered.** A replay can test fixtures. It cannot prove provider identity. Assuming a Bedrock binding would lack evidence.
 
 **Consequences.** No live integration claim or Phase 2 transition. Storage, action authority, reconciliation and verification decisions remain pending implementation.
+
+## ADR 002 · Phase 1 · 2026-12-18 · Engineering and runtime
+
+**Context.** The operator authorized parallel Codex engineering and selected GPT-6.3 Astra. This supersedes the engineering hold in ADR 001.
+
+**Decision.** Use Codex for development and review. Use the Strands OpenAI Responses provider with explicit Astra identity for live tests. Keep replay test-only.
+
+**Alternatives considered.** Relying on a ChatGPT session does not establish API credentials. Live-only tests would lose deterministic fault coverage.
+
+**Consequences.** Live calls require a separately configured API project. No provider fallback. No gate approval from simulated output.
