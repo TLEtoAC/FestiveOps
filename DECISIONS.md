@@ -1,0 +1,32 @@
+<!-- Operator record | Phase 1 | Constraints inherited from the supplied plan -->
+# Decisions
+
+## ADR 001 · Phase 1 · 2026-12-18 · Provider identity
+
+**Context.** The [plan](FestiveOps-Master-Implementation-Plan.md) requires Astra for engineering and a verified Astra runtime. The local inventory did not establish Astra access.
+
+**Decision.** Preserve the gate until access and the one-tool exchange are demonstrated. Engineering authorization is pending. This records the existing requirement.
+
+**Alternatives considered.** A replay can test fixtures. It cannot prove provider identity. Assuming a Bedrock binding would lack evidence.
+
+**Consequences.** No live integration claim or Phase 2 transition. Storage, action authority, reconciliation and verification decisions remain pending implementation.
+
+## ADR 002 · Phase 1 · 2026-12-18 · Engineering and runtime
+
+**Context.** The operator authorized parallel Codex engineering and selected GPT-6.3 Astra. This supersedes the engineering hold in ADR 001.
+
+**Decision.** Use Codex for development and review. Use the Strands OpenAI Responses provider with explicit Astra identity for live tests. Keep replay test-only.
+
+**Alternatives considered.** Relying on a ChatGPT session does not establish API credentials. Live-only tests would lose deterministic fault coverage.
+
+**Consequences.** Live calls require a separately configured API project. No provider fallback. No gate approval from simulated output.
+
+## ADR 003 · Phase 1 · 2026-12-18 · Operator-selected models
+
+**Context.** The operator requested Gemini, GPT and other providers. This supersedes the Astra-only runtime clauses in ADR 001, ADR 002 and the original plan.
+
+**Decision.** Validate one explicitly configured provider and model per run. Require live tool evidence for the selected binding. Preserve all unrelated phase gates.
+
+**Alternatives considered.** Automatic fallback would change credential routing and evaluation provenance. A native SDK per vendor would add dependencies for providers already offering a common interface.
+
+**Consequences.** A compatible API key and model ID are required. Other protocols need dedicated adapters. Report provider identity for every trial.
