@@ -17,7 +17,7 @@ def test_source():
                         assert ast.get_docstring(node), (path, node.name)
                 if "core" in path.parts and isinstance(node, (ast.Import, ast.ImportFrom)):
                     names = [node.module] if isinstance(node, ast.ImportFrom) else [n.name for n in node.names]
-                    assert all(name.split(".")[0] in {"contracts", "typing", "pydantic"} for name in names)
+                    assert all(name.split(".")[0] in {"contracts", "typing", "pydantic", "ports", "policy", "verification", "dataclasses"} for name in names)
 
 
 def test_records():
@@ -29,7 +29,7 @@ def test_records():
         if path.name == "FestiveOps-Master-Implementation-Plan.md":
             continue
         content = path.read_text()
-        assert content.startswith("<!--") and "Phase 1" in content, path
+        assert content.startswith("<!--") and re.search(r"Phase [12]", content), path
         for link in re.findall(r"\]\(([^)]+)\)", content):
             if not link.startswith("https://"):
                 assert (path.parent / link).is_file(), link

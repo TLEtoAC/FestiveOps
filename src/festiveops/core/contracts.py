@@ -1,17 +1,10 @@
-"""Core | Validate the read-only slice of a decision turn at the provider boundary."""
+"""Core | Validate the replay decisions and objectives at the provider boundary."""
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, NonNegativeInt, PositiveInt
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")]
-
-
-class DecisionContext(BaseModel):
-    """Caller-supplied references available for one turn, without raw observations."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
-    evidence_ids: tuple[Identifier, ...]
 
 
 class ReadRequest(BaseModel):
@@ -22,3 +15,58 @@ class ReadRequest(BaseModel):
     kind: Literal["read"] = "read"
     tool: Identifier
     evidence_ids: tuple[Identifier, ...]
+
+
+class Record(BaseModel):
+    """Immutable, strictly typed replay data with a version for future migrations."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    schema_version: Literal[1] = 1
+
+
+class Proposal(Record):
+    """Request one absolute desired state change, citing observed facts."""
+
+    kind: Literal["propose"] = "propose"
+    target: Identifier
+    action: Identifier
+    desired: int
+    generation: NonNegativeInt
+    evidence_ids: tuple[Identifier, ...]
+    reason: Identifier
+
+
+class Observation(Record):
+    """One measured objective and capacity snapshot at a virtual second."""
+
+    id: Identifier
+    at: NonNegativeInt
+    value: NonNegativeInt
+    capacity: NonNegativeInt
+    generation: NonNegativeInt
+    unit: Identifier
+
+
+class Objective(Record):
+    """Manifest-specified safe bounds and strict upper objective threshold."""
+
+    target: Identifier
+    read: Identifier
+    action: Identifier
+    unit: Identifier
+    below: PositiveInt
+    windows: PositiveInt
+    window_seconds: PositiveInt
+    max_capacity: PositiveInt
+    deadline_seconds: PositiveInt
+    max_reads: PositiveInt
+    max_turns: PositiveInt
+    max_changes: PositiveInt
+
+
+class DecisionContext(BaseModel):
+    """Scoped evidence and typed measurements for one turn."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    evidence_ids: tuple[Identifier, ...]
+    observations: tuple[Observation, ...] = ()

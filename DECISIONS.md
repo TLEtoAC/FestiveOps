@@ -30,3 +30,13 @@
 **Alternatives considered.** Automatic fallback would change credential routing and evaluation provenance. A native SDK per vendor would add dependencies for providers already offering a common interface.
 
 **Consequences.** A compatible API key and model ID are required. Other protocols need dedicated adapters. Report provider identity for every trial.
+
+## ADR 004 · Phase 2 · 2026-12-18 · Deterministic recovery
+
+**Context.** We need a reproducible incident test without provider availability or an AWS bill.
+
+**Decision.** Use one owner per replay, immutable versioned checkpoints and a virtual clock. A trusted manifest registers a capacity action and a strict upper bound. Only the runner counts fresh windows after observation or intervention.
+
+**Alternatives considered.** Wall-clock sleeps slow tests. External persistence adds deployment dependencies before the concurrency phase.
+
+**Consequences.** Replays are repeatable, with an ordered event for each checkpoint. Process exit discards state. No concurrent claims, crash recovery or live dispatch are supported in this version.
