@@ -21,3 +21,7 @@
 - A3 replaced the exclusive runtime binding with explicit provider selection under [ADR 003](DECISIONS.md), retaining the Astra shortcut.
 - R3 found ambient OpenAI headers could reach a third-party API. A3 added configuration and connection checks, disabled redirects and added regression tests.
 - A3 updated all five knowledge documents, the [test guide](TESTING.md) and [AWS checklist](docs/aws-setup.md). Live proof and billing confirmation remain open. No failover.
+
+## 2026-12-18 08:42 UTC · Phase 1 · Codex · Operator override
+
+The operator deferred live testing after two timeouts and requested continued development. See [the gate record](docs/branches/phase-1.md). Budget verification still precedes deployment.

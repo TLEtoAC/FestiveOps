@@ -47,3 +47,7 @@ Final offline run passed 25 tests in 3.33 seconds. Independent R1 rerun passed 2
 R3 verified signature forwarding offline and identified ambient header leakage. The integration now rejects conflicting SDK variables before opening the client and disables HTTP redirects. No failover occurred. make check-1 synthesized both unchanged stacks and passed 51 tests in 3.65 seconds excluding standalone synthesis. The zsh snippet passed syntax validation. Missing provider, OpenAI key and Gemini key all stopped before network access. No live keys were present.
 
 Follow [TESTING.md](../../TESTING.md) for make smoke-llm and [AWS setup](../aws-setup.md) for the separate cloud gate. No AWS changes or deployments. Architect verdict remains **BLOCKED** pending the selected provider's live exchange and AWS cost confirmation.
+
+## Operator update · 2026-12-18 08:42 UTC
+
+The selected Gemini 3.5 Flash test timed out twice. The instrumented first turn reached 15 seconds before any tool result. The operator deferred further model testing and requested continued development. Integrate the offline foundation with these exceptions still open. No live provider approval or AWS spending authorization is implied.
