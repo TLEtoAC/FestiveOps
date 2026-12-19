@@ -95,3 +95,24 @@ def test_preflight_redacts_denials():
     assert "sensitive" not in str(report) and "AccessDeniedException" in report.values()
     assert report["CloudFormation"] == "CREATE_COMPLETE"
     assert report["Budgets visible (first page)"] == 0
+
+
+@pytest.mark.parametrize("definition,count,changes", [
+    ("normal", 1, {}), ("normal", 0, {"desiredCount": 1}),
+    ("slow", 1, {"taskDefinition": "normal"}),
+])
+def test_targeted_reset(definition, count, changes):
+    """Restore only changed capacity or revision and reject unknown revisions."""
+    ecs = Mock()
+    names = ["primary", "checkout", "standby"]
+    ecs.describe_services.return_value = {"services": [
+        dict(serviceName=name, taskDefinition=definition, desiredCount=count if i == 0 else 1)
+        for i, name in enumerate(names)]}
+    operator.reset_services(ecs, "lab", names, "normal", "slow")
+    if changes:
+        ecs.update_service.assert_called_once_with(cluster="lab", service="primary", **changes)
+    else:
+        ecs.update_service.assert_not_called()
+    ecs.describe_services.return_value["services"][0]["taskDefinition"] = "unknown"
+    with pytest.raises(ValueError, match="unexpected payment"):
+        operator.reset_services(ecs, "lab", names, "normal", "slow")

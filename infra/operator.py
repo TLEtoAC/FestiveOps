@@ -74,6 +74,27 @@ def verify_services(ecs, cluster, services, definition, count):
             raise ValueError("unexpected service state, inspect rollback and reset")
 
 
+def reset_services(ecs, cluster, services, normal, slow):
+    """Change only drifted settings. Scaling alone must not pass new task roles."""
+    primary, checkout, standby = services
+    response = ecs.describe_services(cluster=cluster, services=services)
+    actual = {item["serviceName"]: item for item in response["services"]}
+    if response.get("failures") or set(actual) != set(services):
+        raise ValueError("missing lab service")
+    if actual[primary]["taskDefinition"] not in (normal, slow):
+        raise ValueError("unexpected payment revision")
+    if actual[standby]["desiredCount"] != 1:
+        raise ValueError("unexpected standby capacity")
+    for name in (primary, checkout):
+        change = {}
+        if actual[name]["desiredCount"] != 1:
+            change["desiredCount"] = 1
+        if name == primary and actual[name]["taskDefinition"] != normal:
+            change["taskDefinition"] = normal
+        if change:
+            ecs.update_service(cluster=cluster, service=name, **change)
+
+
 def operate(action, case, env):
     """Deploy, reset or start one synthetic run. AWS errors propagate without fallback.
 
@@ -127,8 +148,7 @@ def operate(action, case, env):
     services = [primary, out["CheckoutService"], out["StandbyService"]]
     waiter = ecs.get_waiter("services_stable")
     if action == "demo-reset":
-        ecs.update_service(cluster=cluster, service=primary, taskDefinition=out["NormalTask"], desiredCount=1)
-        ecs.update_service(cluster=cluster, service=out["CheckoutService"], desiredCount=1)
+        reset_services(ecs, cluster, services, out["NormalTask"], out["SlowTask"])
         waiter.wait(cluster=cluster, services=services)
         verify_services(ecs, cluster, services, out["NormalTask"], 1)
         return

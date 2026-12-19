@@ -1,0 +1,34 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadMumbaiMetrics",
+      "Effect": "Allow",
+      "Action": "cloudwatch:GetMetricData",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "ap-south-1"}}
+    },
+    {
+      "Sid": "ReadSaleAlarms",
+      "Effect": "Allow",
+      "Action": ["cloudwatch:DescribeAlarms", "cloudwatch:DescribeAlarmHistory"],
+      "Resource": [
+        "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:FestiveOps-Sale-LatencyAlarm5394FC57-*",
+        "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:FestiveOps-Sale-CPUAlarm83780B26-*",
+        "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:FestiveOps-Sale-ErrorsAlarm39B3548B-*"
+      ]
+    },
+    {
+      "Sid": "InspectSaleLogs",
+      "Effect": "Allow",
+      "Action": ["logs:DescribeLogStreams", "logs:FilterLogEvents"],
+      "Resource": "arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:FestiveOps-Sale-Logs6819BB44-*:*"
+    },
+    {
+      "Sid": "ReadSaleStreams",
+      "Effect": "Allow",
+      "Action": "logs:GetLogEvents",
+      "Resource": "arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:FestiveOps-Sale-Logs6819BB44-*:log-stream:*"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from lab.load.metrics import Config, Window, checkout
+from lab.load.metrics import Config, Window, baseline_healthy, checkout
 
 _URL = "http://internal-demo-123456789.ap-south-1.elb.amazonaws.com"
 _ENV = dict(CHECKOUT_URL=_URL, METRIC_NAMESPACE="Test/Lab", LAB_ID="lab-1",
@@ -62,9 +62,31 @@ def test_baseline():
     """Suppress empty or degraded baseline runs and keep customer latency units explicit."""
     window = Window(probe=True, probe_ms=175)
     assert not window.healthy()
+    window.completed = 99
+    assert not window.healthy()
     window.record(True)
     assert window.healthy()
     sample = window.data(120, "lab")[-1]
     assert sample["MetricName"] == "ProbeLatency" and sample["Unit"] == "Milliseconds"
     window.record(False)
     assert not window.healthy()
+
+
+def test_baseline_coverage():
+    """Reject short, missing, duplicate or unaligned minutes even with healthy samples."""
+    samples = [(minute, Window(completed=100, probe=True)) for minute in (60, 120, 180, 240)]
+    assert baseline_healthy(0, 240, samples[:3])
+    assert baseline_healthy(0, 300, samples)
+    assert not baseline_healthy(0, 180, samples[:2])
+    assert not baseline_healthy(0, 300, samples[1:])
+    assert not baseline_healthy(0, 300, samples[:2] + samples[3:])
+    assert not baseline_healthy(0, 300, samples[:2] + samples[:2])
+    assert not baseline_healthy(1, 241, [(t + 1, w) for t, w in samples[:3]])
+
+
+@pytest.mark.parametrize("bad", [Window(99, probe=True), Window(100, failed=1, probe=True),
+                                 Window(100, probe=False), Window(100)])
+def test_baseline_rejects_bad_minute(bad):
+    """A good three-minute prefix cannot hide degraded trailing traffic."""
+    samples = [(minute, Window(completed=100, probe=True)) for minute in (60, 120, 180)]
+    assert not baseline_healthy(0, 300, samples + [(240, bad)])

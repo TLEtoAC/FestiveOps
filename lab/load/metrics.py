@@ -106,5 +106,19 @@ class Window:
         return result
 
     def healthy(self) -> bool:
-        """Require actual purchases and a successful checkout probe for baseline traffic."""
-        return self.completed > 0 and self.failed == 0 and self.probe is True
+        """Require at least 100 purchases, no failures and a successful probe."""
+        return self.completed >= 100 and self.failed == 0 and self.probe is True
+
+
+def baseline_healthy(first: int, current: int, published: list[tuple[int, Window]]) -> bool:
+    """Check all full minutes between the startup and trailing partial minutes.
+
+    ALB p95 and published CloudWatch samples still require independent verification.
+    """
+    expected = range(first + 60, current, 60)
+    return (
+        first % 60 == current % 60 == 0
+        and len(published) == len(expected) >= 3
+        and all(start == minute and window.healthy()
+                for minute, (start, window) in zip(expected, published, strict=True))
+    )

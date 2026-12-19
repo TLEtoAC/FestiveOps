@@ -70,3 +70,50 @@ The initial 88-test Python run above predates the safeguards. The expanded local
 The independent review identified a telemetry permission gap and a difference between driver success and baseline acceptance. Confirm CloudWatch metric, alarm history and log reads before launch. Inspect first-failure stack events if resource handlers require additional permissions. Do not grant broad access preemptively.
 
 **Architect verdict · BLOCKED for live acceptance.** Resume only on operator instruction. Require a baseline, two independently measured trials of each of the three faults, reset and recovery after each, no scenario leakage, exported evidence, verified teardown and residual cost review. No Phase 4 implementation or merge. No failovers.
+
+### 19 December 2026 · First live deployment after the pause
+
+- The operator authorized deployment. The budget check reported zero gross and net spend and USD 112.46 in enabled credits before deployment. Billing data can lag. The monitoring draft was simulated separately and left unattached. AWS Core supplied the independent observer.
+- The first attempt failed at SaleExpiry. CloudFormation required milliseconds on StartDate. The only resource in the rolled-back stack was the deleted schedule. The empty stack record was removed after verifying ownership. Updated the renderer and regression test to include .000Z after rounding up to whole UTC seconds.
+- On retry the timer was ENABLED with the original 19:24:34 UTC start, five-minute recurrence and a DeleteStack target matching the immutable sale stack ID. The stack reached CREATE_COMPLETE. Checkout, primary and standby each reached 1/1 in ap-south-1a. The single internal ALB target was healthy.
+- The local suite passed 115 Python and six Java tests, both replays and seven Guard rules. The driver now rejects sparse, missing and unhealthy complete minutes. The latency check remains external.
+
+#### Baseline evidence · 19 December 2026 UTC
+
+The five-user, 300-second driver exited successfully. CloudWatch GetMetricData returned complete series. Each row covers one whole UTC minute. The independent probe is excluded from customer counts.
+
+| Minute | Attempts | Completed | Failed | Probe | Heartbeat | ALB target p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| 15:35 | 300 | 300 | 0 | 1 | 1 | 89.72 |
+| 15:36 | 300 | 300 | 0 | 1 | 1 | 23.53 |
+| 15:37 | 300 | 300 | 0 | 1 | 1 | 18.17 |
+| 15:38 | 300 | 300 | 0 | 1 | 1 | 16.16 |
+
+**Baseline passed.** The partial startup minute at 15:34 had a 2,376.64 ms p95, above the steady-state threshold. Both partial minutes were excluded per the full-window rule. CPU, failed count and target latency alarms were OK at readback. Log streams existed for all four task types. Do not infer cold-start readiness or multi-zone recovery from this result.
+
+**Still open.** Two trials of each fault with reset and recovery evidence, scenario isolation, observed deletion and residual cost review. The schedule requests deletion, which can fail. Check CloudFormation and retained bootstrap assets separately. No fault was injected during this baseline.
+
+### 19 December 2026 · Six live fault trials
+
+Each row summarizes four complete UTC minutes. Peak p95 and average checkout CPU refer to the worst minute in the row. [CloudWatch evidence](faults-20261219.json) includes metric samples and alarm history. Keep these trial labels outside agent inputs.
+
+| Run | UTC minutes | Attempts | Completed | Failed | Probes passed | Heartbeats | Peak p95 ms | Peak CPU % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Surge 1 | 15:59–16:02 | 9600 | 9600 | 0 | 4 | 4 | 192 | 30.2 |
+| Surge 1 recovery | 16:07–16:10 | 1200 | 1200 | 0 | 4 | 4 | 10 | 3.2 |
+| Outage 1 | 16:13–16:16 | 1200 | 0 | 1200 | 0 | 4 | 9 | 4.1 |
+| Outage 1 recovery | 16:20–16:23 | 1200 | 1200 | 0 | 4 | 4 | 12 | 3.5 |
+| Surge 2 | 16:26–16:29 | 9600 | 9600 | 0 | 4 | 4 | 68 | 16.1 |
+| Surge 2 recovery | 16:32–16:35 | 1200 | 1200 | 0 | 4 | 4 | 10 | 3 |
+| Outage 2 | 16:38–16:41 | 1200 | 0 | 1200 | 0 | 4 | 8 | 3.4 |
+| Outage 2 recovery | 16:45–16:48 | 1200 | 1200 | 0 | 4 | 4 | 11 | 3 |
+| Slow 1 | 17:06–17:09 | 795 | 795 | 0 | 4 | 4 | 1524 | 2.4 |
+| Slow 1 recovery | 17:15–17:18 | 1200 | 1200 | 0 | 4 | 4 | 12 | 3 |
+| Slow 2 | 17:25–17:28 | 795 | 795 | 0 | 4 | 4 | 1518 | 2.5 |
+| Slow 2 recovery | 17:34–17:37 | 1200 | 1200 | 0 | 4 | 4 | 14 | 3 |
+
+All six recoveries passed. Outages triggered the failed count alarm twice and slow payment triggered the latency alarm twice. Both 40-user surges stayed below thresholds. Higher traffic is deferred by operator request. The first surge reset attempted an unnecessary task revision update and was denied. The corrected reset changes only drifted settings. Both revision trials used a temporary four-role PassRole policy scoped to ECS tasks. AWS confirmed normal payment restored, healthy target, policy detached and deleted, and cleanup timer enabled. Teardown, cost review, surge calibration and scenario isolation review remain open.
+
+### 20 December 2026 IST · Manual shutdown
+
+CloudFormation initially failed on ecs:DeregisterTaskDefinition for all five task revisions. Retried deletion retaining only those five records and separately deregistered them, verifying INACTIVE for each. CloudFormation reached DELETE_COMPLETE. Verified absence of the lab cluster, ALB, ENIs, VPC, table, logs and timer. Bootstrap storage remained (252,306,419 ECR bytes and 106,564 S3 bytes). Budget alerts and setup stacks were preserved. Before redeployment, fix and test the execution role's deregistration permission. Automatic deletion alone would have encountered the same blocker.

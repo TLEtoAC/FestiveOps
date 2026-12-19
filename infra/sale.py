@@ -92,11 +92,11 @@ def synthesize(config: Lab, outdir: Path, owner: str, expires: str,
         now = datetime.now(UTC)
         if expiry.utcoffset() is None or not now < expiry <= now + timedelta(hours=4):
             raise ValueError("Specify a future expiry with an offset within four hours")
-        # Scheduler accepts whole UTC seconds. Never round an expiry down.
+        # CloudFormation requires three fractional digits for Scheduler StartDate. Never round an expiry down.
         expiry = expiry.astimezone(UTC)
         if expiry.microsecond:
             expiry = expiry.replace(microsecond=0) + timedelta(seconds=1)
-        expires = expiry.strftime("%Y-%m-%dT%H:%M:%SZ")
+        expires = expiry.strftime("%Y-%m-%dT%H:%M:%S.000Z")
         if (environment.region != "ap-south-1" or len(set(zones)) != 2 or len(zones) != 2
                 or not all(re.fullmatch(r"ap-south-1[a-z]", zone) for zone in zones)):
             raise ValueError("Live synthesis requires two distinct Mumbai Availability Zones")

@@ -3,13 +3,13 @@
 
 FestiveOps investigates service incidents and tests whether a proposed fix actually restores customer experience. It starts with a small question. If checkout gets slow during a sale, should the operator add checkout capacity, restore a failed payment service, or investigate a slow dependency? The same latency alarm can appear in all three cases.
 
-**19 December 2026 · Phase 3 paused before live deployment.** The offline incident runner works. The synthetic checkout and traffic generator are implemented. AWS has the deployment and cleanup infrastructure in Mumbai. The last account check found no sale workload, running lab tasks or active lab timer. There is no live autonomous incident worker.
+**19 December 2026 · Phase 3 deployed in Mumbai.** CloudFormation created the sale stack. ECS reported one running task for each service and the internal load balancer reported a healthy checkout target. All three tasks landed in ap-south-1a. This single run provides no evidence of cross-zone failover. See the [live run record](docs/branches/phase-3.md) for timing and acceptance evidence. There is no live autonomous incident worker.
 
 | Milestone | Evidence | Remaining work |
 |---|---|---|
 | [Phase 1 · Foundation](docs/branches/phase-1.md) | Local package, provider contract tests and storage templates. Integrated in `8428675`. | Live model exchange deferred after two timeouts. |
 | [Phase 2 · Incident replay](docs/branches/phase-2.md) | Both deterministic cases passed. Integrated in `f13ab35`. | In-memory state lasts for one process. |
-| [Phase 3 · Sale lab](docs/branches/phase-3.md) | Workload and controls in `e0c6aab`, preflight in `a229fd2`, subsequent cloud setup and tests on `phase-3/sale-lab`. | **BLOCKED** pending live baseline, six fault trials, recovery evidence and teardown. |
+| [Phase 3 · Sale lab](docs/branches/phase-3.md) | Workload and controls in `e0c6aab`, preflight in `a229fd2`, subsequent cloud setup and tests on `phase-3/sale-lab`. | **Baseline passed** with 1,200 completed checkouts in four full minutes. Six trials and recoveries completed. Both 40-user surges stayed healthy. Higher-load calibration and teardown verification remain open. |
 | [Phases 4–8 · Roadmap](FestiveOps-Master-Implementation-Plan.md) | Design only. | Persistent intake, investigation, controlled changes, verification and evaluation. |
 
 ## Try the working incident loop
@@ -88,15 +88,15 @@ The [lab profile](environments/sale-lab/lab.toml) defines these initial values. 
 | Payment down | Primary desired count becomes zero | Failed orders, dependency errors and target health |
 | Slow payment | Primary uses the alternate revision with a 1,500 ms delay and a 3,000 ms timeout | Latency, CPU and payment health compared with surge |
 
-Require at least 100 customer attempts per minute, consistent totals, a heartbeat, a successful probe, target p95 no higher than 800 ms and failed fraction no higher than 1% for a healthy baseline. CloudWatch reports ALB target latency in seconds and the probe in milliseconds. The CPU alarm threshold is 75%. The error alarm uses failed count. The driver's baseline check requires zero failures and at least one completion per recorded minute. It does not enforce the 100-attempt minimum or the ALB latency objective. Check both independently.
+Require at least 100 customer attempts per minute, consistent totals, a heartbeat, a successful probe, target p95 no higher than 800 ms and failed fraction no higher than 1% for a healthy baseline. CloudWatch reports ALB target latency in seconds and the probe in milliseconds. The CPU alarm threshold is 75%. The error alarm uses failed count. The driver requires at least three consecutive full minutes with 100 or more completions, zero failures and a successful probe in each. Verify published CloudWatch samples and ALB latency independently.
 
 ## AWS footprint and safeguards
 
 | Component | Last verified state | Lifetime |
 |---|---|---|
 | CDKToolkit | Created in ap-south-1, version 34. Deployment, lookup and both publisher roles were assumed successfully. | Persistent. S3 files and ECR images require separate review. |
-| FestiveOps-Cleanup | Created. Dedicated schedule group, expiry role and timer permissions installed. | Persistent. The group was empty at the pause. |
-| FestiveOps-Sale | The deployment request was interrupted. Subsequent inspection found the stack absent. | Disposable when deployed. |
+| FestiveOps-Cleanup | Created. Dedicated schedule group, expiry role and timer permissions installed. | Persistent. The sale stack owns the temporary schedule. |
+| FestiveOps-Sale | CREATE_COMPLETE. Scheduler targeted this stack ID for deletion from 19:24:34 UTC on 19 December. | Disposable. Verify deletion separately. |
 | Two account-wide AWS budgets | Email subscribers and thresholds verified through AWS APIs. | Independent of the lab lifecycle. |
 
 **Spending.** The approved allowance is USD 20 of eligible credits across sessions. The first trial targets less than USD 5. Out-of-pocket spending is not authorized. Account-wide alerts cover USD 1, 5, 10, 15 and 19 before credits and monthly charges above USD 0.01 after credits. [The local guard](infra/spending.py) rejects new launches or tests at USD 15 reported gross cost, any positive monthly net cost, insufficient credits or missing required evidence. Billing can lag. Direct cloud commands bypass the local checks. Recheck costs before resuming.
@@ -109,9 +109,9 @@ Require at least 100 customer attempts per minute, consistent totals, a heartbea
 
 ## Where to resume
 
-1. Keep the lab paused until a new live run is authorized. Follow the [AWS checklist](docs/aws-setup.md) and [test runbook](TESTING.md). Confirm credit coverage, alerts, the account and Region, Docker capacity and both persistent stacks.
+1. Check the previous stack and timer before any new authorized run. Follow the [AWS checklist](docs/aws-setup.md) and [test runbook](TESTING.md). Confirm credit coverage, alerts, the account and Region, Docker capacity and both persistent stacks.
 2. Confirm access to CloudWatch metric, alarm and log evidence. The seven operator permissions alone do not grant those reads. Check the resolved resource names and the CDK diff. IAM simulation cannot establish that a real deployment will succeed.
-3. On an approved run, verify timer creation, actual task placement, ALB health and the baseline. Reproduce each fault **twice**, resetting and measuring recovery between runs. Keep scenario identifiers out of any future model-facing observations.
+3. Recheck timer creation, placement, ALB health and baseline before further trials. Reproduce each fault **twice**, resetting and measuring recovery between runs. Keep scenario identifiers out of any future model-facing observations.
 4. Export sanitized evidence, confirm deletion and review retained assets and costs. Test scheduled teardown under supervision. Record failures and retry results in the [Phase 3 report](docs/branches/phase-3.md).
 5. Phase 4 begins after live acceptance and review. Its first milestone is durable incident intake that handles duplicate alarm delivery and process restarts.
 

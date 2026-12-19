@@ -23,7 +23,7 @@ def test_expiry_schedule(tmp_path):
     assert timer["Type"] == "AWS::Scheduler::Schedule" and not timer.get("DependsOn")
     assert all("SaleExpiry" in r.get("DependsOn", []) for r in resources.values())
     props = timer["Properties"]
-    assert props["StartDate"] == (expiry + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert props["StartDate"] == (expiry + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     assert props["State"] == "ENABLED" and props["ScheduleExpression"] == "rate(5 minutes)"
     assert props["GroupName"] == "festiveops-sale-cleanup" and props["Name"] == "expire-sale"
     target = props["Target"]

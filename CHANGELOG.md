@@ -49,3 +49,14 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 - TTL3 installed the persistent scheduler permissions. The workload template now orders resource creation after the timer and restricts deletion to the tagged stack ID. Live expiry remains untested.
 - LIVE3 stopped before the sale workload was created. The [branch report](docs/branches/phase-3.md) separates AWS observations from IAM simulations, offline tests and open trials.
 - REVIEW3 updated the [project handoff](README.md), runbooks and five knowledge files. Telemetry access, live calibration, teardown and provider verification remain open. No Astra session or failover.
+
+## 2026-12-19 · Phase 3 · First live baseline
+
+- Corrected the Scheduler timestamp after a timer-only rollback. Verified the enabled schedule against the replacement stack ID.
+- Strengthened the baseline driver and added a separately simulated [monitoring policy](docs/sale-monitoring-policy.json). Operator permissions were unchanged.
+- Recorded [four complete baseline minutes](docs/branches/phase-3.md) with 1,200 completed checkouts and zero failures. Fault trials and teardown verification remain open.
+
+## 2026-12-19 · Phase 3 · Fault trials
+
+- [Six trials and six recoveries](docs/branches/phase-3.md) completed. Outage and latency breaches reproduced twice each. Higher-load calibration deferred.
+- Reset now skips unchanged services and passes task roles only for revision changes. Temporary IAM access removed after testing.

@@ -13,7 +13,7 @@ import gevent
 import requests
 from botocore.config import Config as ClientConfig
 
-from .metrics import Config, Window, checkout
+from .metrics import Config, Window, baseline_healthy, checkout
 
 
 def main() -> None:
@@ -45,7 +45,7 @@ def main() -> None:
     deadline = time.monotonic() + cfg.seconds
     first = int(time.time()) // 60 * 60
     attempts = 0
-    healthy = True
+    published = []
     runner.start(cfg.users, spawn_rate=cfg.spawn_rate)
     try:
         with requests.Session() as probe:
@@ -61,7 +61,7 @@ def main() -> None:
                             Namespace=cfg.namespace, MetricData=window.data(minute, cfg.lab)
                         )
                         attempts += window.completed + window.failed
-                        healthy = healthy and window.healthy()
+                        published.append((minute, window))
                         print(json.dumps({"period": minute, **vars(window)}))
                     minute = current
                 if minute != first and now >= minute + 30 and windows[minute].probe is None:
@@ -71,7 +71,8 @@ def main() -> None:
                         windows[minute].probe = success
                         windows[minute].probe_ms = (time.monotonic() - started) * 1000
                 gevent.sleep(0.25)
-        if not attempts or (os.environ.get("REQUIRE_HEALTHY") == "true" and not healthy):
+        if not attempts or (os.environ.get("REQUIRE_HEALTHY") == "true"
+                            and not baseline_healthy(first, minute, published)):
             raise RuntimeError("missing traffic or failed baseline")
     finally:
         runner.quit()

@@ -33,11 +33,18 @@ def test_lookup():
         lookup_zones(session, "123456789012")
 
 
-def test_operator_policy_matches_assembly(tmp_path):
-    """Catch CDK naming changes before the permission template is used for a new lab."""
+@pytest.fixture(scope="module")
+def resources(tmp_path_factory):
+    """Synthesize a Mumbai assembly with a placeholder account and fixed zones."""
+    tmp_path = tmp_path_factory.mktemp("sale-access")
     env = Environment(account="123456789012", region="ap-south-1")
-    synthesize(settings(), tmp_path, "review", (datetime.now(UTC) + timedelta(hours=1)).isoformat(), env, zones=("ap-south-1a", "ap-south-1b"))
-    resources = json.loads((tmp_path / "FestiveOps-Sale.template.json").read_text())["Resources"]
+    synthesize(settings(), tmp_path, "review", (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+               env, zones=("ap-south-1a", "ap-south-1b"))
+    return json.loads((tmp_path / "FestiveOps-Sale.template.json").read_text())["Resources"]
+
+
+def test_operator_policy_matches_assembly(resources):
+    """Catch CDK naming changes before the permission template is used for a new lab."""
     policy = json.loads(Path("docs/sale-operator-policy.json").read_text())
     grants = {s["Action"]: s for s in policy["Statement"]}
     assert set(grants) == {"ecs:ListTasks", "ecs:DescribeTasks", "ecs:DescribeServices",
@@ -54,3 +61,35 @@ def test_operator_policy_matches_assembly(tmp_path):
         arns = grants[action]["Resource"]
         assert len(names) == len(arns) == 2
         assert all(any(name in arn for arn in arns) for name in names)
+
+
+def test_monitoring_policy_matches_assembly(resources):
+    """Limit six reads to generated sale names and regional metric queries."""
+    alarms = [key for key, obj in resources.items() if obj["Type"] == "AWS::CloudWatch::Alarm"]
+    assert len(alarms) == 3
+    group, = [key for key, obj in resources.items() if obj["Type"] == "AWS::Logs::LogGroup"]
+    for key in alarms:
+        assert "AlarmName" not in resources[key]["Properties"]
+    assert "LogGroupName" not in resources[group]["Properties"]
+
+    stack = settings().stack
+    alarm_arns = {f"arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:{stack}-{key}-*" for key in alarms}
+    log_arn = f"arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:{stack}-{group}-*"
+    grants = {}
+    policy = json.loads(Path("docs/sale-monitoring-policy.json").read_text())
+    for stmt in policy["Statement"]:
+        assert stmt["Effect"] == "Allow"
+        actions, arns = stmt["Action"], stmt["Resource"]
+        for action in [actions] if isinstance(actions, str) else actions:
+            assert action not in grants
+            grants[action] = {arns} if isinstance(arns, str) else set(arns)
+            if action == "cloudwatch:GetMetricData":
+                assert stmt["Condition"] == {"StringEquals": {"aws:RequestedRegion": "ap-south-1"}}
+    assert grants == {
+        "cloudwatch:GetMetricData": {"*"},
+        "cloudwatch:DescribeAlarms": alarm_arns,
+        "cloudwatch:DescribeAlarmHistory": alarm_arns,
+        "logs:DescribeLogStreams": {log_arn + ":*"},
+        "logs:FilterLogEvents": {log_arn + ":*"},
+        "logs:GetLogEvents": {log_arn + ":log-stream:*"},
+    }
