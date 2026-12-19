@@ -1,0 +1,65 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListLabTasks",
+      "Effect": "Allow",
+      "Action": "ecs:ListTasks",
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "ecs:cluster": "arn:aws:ecs:ap-south-1:ACCOUNT_ID:cluster/FestiveOps-Sale-ClusterEB0386A7-*"
+        }
+      }
+    },
+    {
+      "Sid": "ObserveLabTasks",
+      "Effect": "Allow",
+      "Action": "ecs:DescribeTasks",
+      "Resource": "arn:aws:ecs:ap-south-1:ACCOUNT_ID:task/FestiveOps-Sale-ClusterEB0386A7-*/*"
+    },
+    {
+      "Sid": "ObserveLabServices",
+      "Effect": "Allow",
+      "Action": "ecs:DescribeServices",
+      "Resource": "arn:aws:ecs:ap-south-1:ACCOUNT_ID:service/FestiveOps-Sale-ClusterEB0386A7-*/FestiveOps-Sale-*"
+    },
+    {
+      "Sid": "ResetAndInjectOnlyCheckoutAndPrimary",
+      "Effect": "Allow",
+      "Action": "ecs:UpdateService",
+      "Resource": [
+        "arn:aws:ecs:ap-south-1:ACCOUNT_ID:service/FestiveOps-Sale-ClusterEB0386A7-*/FestiveOps-Sale-CheckoutService4B795D07-*",
+        "arn:aws:ecs:ap-south-1:ACCOUNT_ID:service/FestiveOps-Sale-ClusterEB0386A7-*/FestiveOps-Sale-PrimaryServiceD9955EFA-*"
+      ]
+    },
+    {
+      "Sid": "StartLabDriver",
+      "Effect": "Allow",
+      "Action": "ecs:RunTask",
+      "Resource": "arn:aws:ecs:ap-south-1:ACCOUNT_ID:task-definition/FestiveOpsSaleDriverTask105A2DCD:*",
+      "Condition": {
+        "ArnLike": {
+          "ecs:cluster": "arn:aws:ecs:ap-south-1:ACCOUNT_ID:cluster/FestiveOps-Sale-ClusterEB0386A7-*"
+        }
+      }
+    },
+    {
+      "Sid": "PassDriverRolesOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/FestiveOps-Sale-DriverTaskTaskRoleCD23AEA1-*",
+        "arn:aws:iam::ACCOUNT_ID:role/FestiveOps-Sale-DriverTaskExecutionRole54E6C2F6-*"
+      ],
+      "Condition": {"StringEquals": {"iam:PassedToService": "ecs-tasks.amazonaws.com"}}
+    },
+    {
+      "Sid": "ReadMumbaiTargetHealth",
+      "Effect": "Allow",
+      "Action": "elasticloadbalancing:DescribeTargetHealth",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "ap-south-1"}}
+    }
+  ]
+}

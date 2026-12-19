@@ -1,0 +1,22 @@
+rule isolated_group {
+    Resources.TimerGroup.Properties.Name == "festiveops-sale-cleanup"
+    Resources.ExpiryRole.Properties.AssumeRolePolicyDocument.Statement[*] {
+        Principal.Service == "scheduler.amazonaws.com"
+        Condition.ArnEquals.'aws:SourceArn' exists
+        Condition.StringEquals.'aws:SourceAccount' exists
+    }
+}
+rule restricted_deletion {
+    Resources.ExpiryRole.Properties.Policies[*].PolicyDocument.Statement[*] {
+        Action == "cloudformation:DeleteStack"
+        Resource.'Fn::Sub' == 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/FestiveOps-Sale/*'
+        Condition.StringEquals.'aws:ResourceTag/Purpose' == "synthetic-sale-lab"
+        Condition.StringEquals.'aws:ResourceTag/AutoCleanup' == "enabled"
+    }
+}
+rule scoped_passrole {
+    Resources.TimerAccess.Properties.PolicyDocument.Statement[1] {
+        Action == "iam:PassRole"
+        Condition.StringEquals.'iam:PassedToService' == "scheduler.amazonaws.com"
+    }
+}

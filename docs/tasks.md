@@ -26,3 +26,27 @@ Base 8428675. Input §5 Phase 2 and frozen core/contracts.py. No cloud, provider
 | S2 | Simulator | src/festiveops/adapters/simulator/, environments/parcel-sim/, tests/test_simulator.py | Implement virtual clock, deterministic queue, TOML and replay decisions against frozen contracts. pytest tests/test_simulator.py |
 | C2 | Core | remaining code and docs | bounded versioned transitions, registry, cumulative checks and two replays |
 | R2 | Red team | read only | inspect integrated loop and test make check-2 |
+
+## Phase 3 · 2026-12-18
+
+Base f13ab35. Scope §5 Phase 3, §4.4 and §10. No credentials, Git changes, deployment or live traffic by delegates. No external messages. Silence deadline 09:30 UTC. Fresh Codex backup with same scope on failure.
+
+| Task | Role | Ownership | Dependencies and acceptance |
+|---|---|---|---|
+| L3 | Lab | lab/shop/ | Spring Boot Java 21 synthetic checkout/payment image and idempotency tests via Maven |
+| O3 | Observability | lab/load/, tests/test_load.py | Locust image, synthetic metrics, offline unit tests |
+| I3 | Integrator | infra/, tests/test_sale.py, operator tools and documentation | CDK synthesis, scoped controls, cumulative checks |
+| R4 | Red team | read only | integrated review, report deployment blockers and gaps |
+
+## Phase 3 · 2026-12-19 · Handoff after the operator pause
+
+| Task | Scope | Evidence |
+|---|---|---|
+| COST3 | Credit checks, gross and net alerts, local spending checks | AWS readback and offline denial tests |
+| IAM3 | Mumbai bootstrap, bounded task roles, deployment access and scoped operator grants | Role assumption, policy comparison and IAM simulations |
+| AZ3 | Resolve two available zones before synthesis | Live lookup and manifest checks |
+| TTL3 | Schedule teardown independently of the operator machine | Cleanup stack created, trigger and tags tested offline, live expiry pending |
+| REVIEW3 | Independent implementation and documentation review | Driver versus baseline discrepancy and telemetry permissions recorded in the [branch report](branches/phase-3.md) |
+| LIVE3 | Workload, baseline, faults, recovery and teardown | Paused. No active workload observed. |
+
+Codex coordinated the work. The separate execution-role and task-boundary reviews completed. No model session failover was used. The handoff updates the five knowledge files and preserves the original implementation plan.

@@ -1,0 +1,13 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "budgets:ModifyBudget",
+      "Resource": [
+        "arn:aws:budgets::*:budget/FestiveOps-Credits20",
+        "arn:aws:budgets::*:budget/FestiveOps-NetCharges"
+      ]
+    }
+  ]
+}

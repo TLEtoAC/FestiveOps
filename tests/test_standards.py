@@ -7,7 +7,7 @@ from pathlib import Path
 
 def test_source():
     """Require module headers and public documentation, rejecting provider imports in core."""
-    for root in ("src", "tests", "infra"):
+    for root in ("src", "tests", "infra", "lab"):
         for path in Path(root).rglob("*.py"):
             tree = ast.parse(path.read_text())
             assert ast.get_docstring(tree) and tree.body[0].lineno == 1, path
@@ -29,9 +29,9 @@ def test_records():
         if path.name == "FestiveOps-Master-Implementation-Plan.md":
             continue
         content = path.read_text()
-        assert content.startswith("<!--") and re.search(r"Phase [12]", content), path
+        assert content.startswith("<!--") and re.search(r"Phase [123]", content), path
         for link in re.findall(r"\]\(([^)]+)\)", content):
             if not link.startswith("https://"):
                 assert (path.parent / link).is_file(), link
         for command in re.findall(r"\bmake ([a-z][a-z0-9-]*)", content):
-            assert f"\n{command}:" in make, command
+            assert any(command in line.split(":")[0].split() for line in make.splitlines() if ":" in line and not line.startswith(".")), command

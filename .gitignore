@@ -11,3 +11,7 @@ cdk.out/
 *.egg-info/
 dist/
 build/
+
+.m2-cache/
+lab/shop/target/
+cdk.sale.out/

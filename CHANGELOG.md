@@ -31,3 +31,21 @@ The operator deferred live testing after two timeouts and requested continued de
 - S2 implemented the parcel simulator and virtual clock for deterministic incident reproduction.
 - C2 added typed decisions, registry, policy, independent verification, version checks, replay CLI and CI under [ADR 004](DECISIONS.md).
 - R2 found negative counts could produce false recovery. C2 closed the defect with validation and a regression test. No failovers. See [branch evidence](docs/branches/phase-2.md).
+
+## 2026-12-18 09:11 UTC · Phase 3 · Codex · No live model
+
+- L3 implemented the synthetic shop and tested idempotency and failures. O3 built the traffic driver and complete-minute accounting.
+- I3 added the isolated CDK workload, operator commands and local checks under [ADR 005](DECISIONS.md).
+- R4 and I3 addressed account binding, profile drift, expiry, rollback and baseline evidence. No failovers. [Phase 3 report](docs/branches/phase-3.md) records outstanding AWS gates.
+
+## 2026-12-18 10:20 UTC · Phase 3 · Codex · Credit ceiling
+
+Recorded USD 20 of credits-only authorization, checked access and added a redacted preflight with a regression test. Verified CDK CLI 2.1151.0 recognizes the local sale assembly. The [live gate](docs/branches/phase-3.md) remains blocked. No failover.
+
+## 2026-12-19 · Phase 3 · Codex · Infrastructure and handoff
+
+- COST3 fixed empty budget handling and introduced account-wide cost checks and a reserve for new experiments. See [ADR 007](DECISIONS.md).
+- IAM3 created the Mumbai bootstrap and verified role assumption. Scoped operator access moved to a managed policy. AZ3 resolved missing account context before deployment. See [ADR 006](DECISIONS.md).
+- TTL3 installed the persistent scheduler permissions. The workload template now orders resource creation after the timer and restricts deletion to the tagged stack ID. Live expiry remains untested.
+- LIVE3 stopped before the sale workload was created. The [branch report](docs/branches/phase-3.md) separates AWS observations from IAM simulations, offline tests and open trials.
+- REVIEW3 updated the [project handoff](README.md), runbooks and five knowledge files. Telemetry access, live calibration, teardown and provider verification remain open. No Astra session or failover.

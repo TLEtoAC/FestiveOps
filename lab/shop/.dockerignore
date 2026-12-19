@@ -1,0 +1,5 @@
+# Lab | Allow only source and build manifest into the image build context
+*
+!pom.xml
+!src
+!src/**

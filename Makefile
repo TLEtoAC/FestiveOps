@@ -20,3 +20,15 @@ check-2: check-1
 export CASE
 replay:
 	$(PYTHON) -m festiveops.bootstrap "$$CASE"
+
+.PHONY: check-3 synth-sale lab-up baseline inject demo-reset lab-down
+synth-sale:
+	$(PYTHON) -m infra.sale
+check-3: check-2 synth-sale
+	mvn -B -ntp -f lab/shop/pom.xml "-Dmaven.repo.local=$(CURDIR)/.m2-cache" package
+lab-up baseline inject demo-reset lab-down:
+	$(PYTHON) -m infra.operator $@
+
+.PHONY: aws-preflight
+aws-preflight:
+	$(PYTHON) -m infra.preflight

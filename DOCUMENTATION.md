@@ -1,5 +1,7 @@
 <!-- Operator record | Phase 1 | Environment inventory and evidence index -->
-# FestiveOps · Phase 1 · 2026-12-18
+# FestiveOps · implementation reference
+
+[Project handoff](README.md) · [Phase 3 status](docs/branches/phase-3.md)
 
 [Branch report](docs/branches/phase-1.md) · [Operator tests](TESTING.md) · [Flow](FLOW.md) · [Debugging](LEARN.md) · [Decisions](DECISIONS.md) · [History](CHANGELOG.md)
 
@@ -44,3 +46,29 @@ From the repository root after the [initial setup](TESTING.md), run `make check-
 The defaults start with 120 parcels, one arrival and one parcel processed per worker per second. One worker can increase by one up to three. Success requires two consecutive samples strictly below ten, 60 virtual seconds apart. Limits are 12 decisions, 20 reads, two changes and 900 seconds. The policy requires the most recent observation and matching generation. No change is possible after a terminal state.
 
 The JSON output includes mode, provider, case, status, turns, reads, changes, elapsed_seconds, passes and versioned timeline. An ESCALATED incident is a valid replay output. Invalid CLI arguments return nonzero. Add adapters in bootstrap.REGISTRY with scoped read/apply methods, an isolated clock, provider and contract tests. The current objective handles one integer metric. See the [branch report](docs/branches/phase-2.md).
+
+## Phase 3 · 2026-12-18 · Sale lab
+
+[Branch report](docs/branches/phase-3.md) · [AWS setup](docs/aws-setup.md) · [Local and live tests](TESTING.md)
+
+Java 21, Maven 3.9.16, Spring Boot 3.5.11 and AWS SDK for Java DynamoDB 2.31.78 implement the synthetic API. The Docker build uses Maven 3.9.11 and Corretto 21. The driver uses Python 3.12, Locust 2.32.0 and boto3 1.45.3. The build pins direct dependencies. Container base tags and transitive pip dependencies can change.
+
+The adapter profile in environments/sale-lab/lab.toml controls lab sizing and uncalibrated thresholds. Default checkout work is one million checksum iterations. Payment timeout is 3000 ms and the alternate task sleeps 1500 ms. Baseline starts five users and surge starts forty at five users per second for 300 seconds. Driver metrics use complete UTC minutes and LabId. ProbeLatency is milliseconds. ALB TargetResponseTime is seconds. Error alarms use failed count, separate from the error fraction used for acceptance.
+
+Shop selects APP_ROLE at startup. GET /health is local liveness. POST /checkout accepts an Idempotency-Key of 1–128 letters, digits or characters in _ . : - with no body. It returns completed on success, 400 for invalid input or 503 on dependency failure. POST /pay is available only on the payment role. No real order or card data is used.
+
+infra.sale defines the stack. infra.operator runs manual, single-operator experiments. Driver exits and deployment waiters do not prove recovery. The AWS expiry control below handles lab cleanup. Automated incident remediation remains future work.
+
+Phase 3 update · 2026-12-18. Use `npm install --prefix .venv/cdk-cli --ignore-scripts --no-audit --no-fund --save-exact aws-cdk@2.1151.0` to reproduce the local CLI. The operator prefers this binary and otherwise searches PATH. After `make synth-sale`, run `.venv/cdk-cli/node_modules/.bin/cdk list --app cdk.sale.out --no-notices`. The local assembly listed FestiveOps-Sale. See the [preflight notes](docs/aws-setup.md).
+
+## Phase 3 · 2026-12-19 · Infrastructure reference
+
+| Entry point | Inputs and results |
+|---|---|
+| [Preflight](infra/preflight.py) | Reads credentials through the AWS SDK chain. Returns an independent summary for each API. An omitted Budgets list counts as zero. |
+| [Spending checks](infra/spending.py) | Uses decimal USD, UTC dates, two budget definitions, alert thresholds, email subscription presence and enabled credit amounts. A missing read blocks new work. |
+| [Bootstrap renderer](infra/bootstrap.py) and [execution grants](infra/execution.py) | The local CLI supplies resource version 34. The renderer emits JSON for an administrator. The configured account already has this stack. |
+| [Operator](infra/operator.py) and [sale synthesis](infra/sale.py) | LAB_ACCOUNT, LAB_REGION, LAB_OWNER and LAB_CONFIRM identify the target. Launch also requires LAB_EXPIRES with UTC offset and LAB_BUDGET_REVIEWED=yes. LAB_DELETE must match the full stack ID for early deletion. |
+| [Cleanup](infra/cleanup.yaml) | The persistent group trusts Scheduler for that account and group. The workload owns the schedule and supplies the full stack ID. |
+
+The last local checks used Docker Desktop engine 29.6.1, cfn-lint 1.64.0 and cfn-guard 3.4.0. The [test runbook](TESTING.md) separates local validation from paid operations. Keep generated account-bound assemblies, rendered policies, provider settings and cloud transcripts private.
