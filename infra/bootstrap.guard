@@ -1,0 +1,27 @@
+# FestiveOps Mumbai bootstrap scope, without the sale workload.
+rule bootstrap_only {
+    Resources.*.Type IN ["AWS::IAM::Role", "AWS::IAM::Policy", "AWS::IAM::ManagedPolicy", "AWS::S3::Bucket", "AWS::S3::BucketPolicy", "AWS::SSM::Parameter", "AWS::ECR::Repository"]
+}
+rule private_assets {
+    Resources.StagingBucket.Properties.PublicAccessBlockConfiguration {
+        BlockPublicAcls == true
+        BlockPublicPolicy == true
+        IgnorePublicAcls == true
+        RestrictPublicBuckets == true
+    }
+    Resources.StagingBucket.Properties.BucketEncryption.ServerSideEncryptionConfiguration[*].ServerSideEncryptionByDefault.SSEAlgorithm == "AES256"
+    Resources.StagingBucket.Properties.VersioningConfiguration.Status == "Enabled"
+    Resources.StagingBucketPolicy.Properties.PolicyDocument.Statement[*] {
+        Effect == "Deny"
+        Condition.Bool.'aws:SecureTransport' == "false"
+    }
+}
+rule immutable_images {
+    Resources.ContainerAssetsRepository.Properties.ImageTagMutability == "IMMUTABLE"
+}
+rule limited_roles {
+    Resources.*[ Type == "AWS::IAM::Role" ].Properties.ManagedPolicyArns !exists
+    Resources.CloudFormationExecutionRole.Properties.AssumeRolePolicyDocument.Statement[*].Principal.Service == "cloudformation.amazonaws.com"
+    Resources.CloudFormationExecutionRole.Properties.Policies[*].PolicyDocument.Statement[*].Action[*] != "*"
+    Resources.TaskBoundary.Properties.ManagedPolicyName == "FestiveOpsTaskBoundary-ap-south-1"
+}

@@ -42,7 +42,7 @@ def inspect_account(session, stack):
         "Region": session.region_name,
         "Credits (balance, expiration, status)": probe(_credits),
         "Budgets visible (first page)": probe(lambda: len(session.client(
-            "budgets", region_name=billing_region).describe_budgets(AccountId=account)["Budgets"])),
+            "budgets", region_name=billing_region).describe_budgets(AccountId=account).get("Budgets", []))),
         "CloudFormation": probe(lambda: session.client("cloudformation").describe_stacks(
             StackName=stack)["Stacks"][0]["StackStatus"]),
         "Bootstrap version": probe(lambda: session.client("ssm").get_parameter(

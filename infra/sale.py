@@ -1,11 +1,16 @@
 """Lab | Synthesize an opt-in sale stack with isolated synthetic traffic."""
 
 import hashlib
+import json
 import os
+import re
 import tomllib
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from aws_cdk import App, CfnOutput, Duration, Environment, RemovalPolicy, Stack, Tags
+from aws_cdk import (App, CfnOutput, CfnParameter, CfnResource, Duration, Environment, Fn,
+                     PermissionsBoundary, RemovalPolicy, Stack, Tags)
+from aws_cdk.aws_scheduler import CfnSchedule
 from aws_cdk import aws_cloudwatch as cw
 from aws_cdk import aws_dynamodb as db
 from aws_cdk import aws_ec2 as ec2
@@ -55,12 +60,55 @@ def settings() -> Lab:
     return config
 
 
+def _add_expiry(stack, start):
+    """Create the timer first and remove it last, including on manual teardown."""
+    timer = CfnSchedule(stack, "SaleExpiry", name="expire-sale", group_name="festiveops-sale-cleanup",
+        state="ENABLED", schedule_expression="rate(5 minutes)", start_date=start,
+        schedule_expression_timezone="UTC",
+        flexible_time_window=CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
+        target=CfnSchedule.TargetProperty(
+            arn="arn:aws:scheduler:::aws-sdk:cloudformation:deleteStack",
+            role_arn=Fn.sub("arn:aws:iam::${AWS::AccountId}:role/FestiveOpsExpiry-ap-south-1"),
+            input=Fn.sub('{"StackName":"${AWS::StackId}"}'),
+            retry_policy=CfnSchedule.RetryPolicyProperty(
+                maximum_event_age_in_seconds=240, maximum_retry_attempts=2)))
+    timer.add_metadata("com.aws.cloudformation.Context", {
+        "why": "Request teardown even if the operator disconnects.",
+        "must": ["Use the immutable stack ID.", "Keep the timer until dependent resources are removed."]})
+    for resource in stack.node.find_all():
+        if isinstance(resource, CfnResource) and resource is not timer:
+            resource.add_resource_dependency(timer)
+
+
 def synthesize(config: Lab, outdir: Path, owner: str, expires: str,
-               environment: Environment | None = None) -> None:
+               environment: Environment | None = None, *, zones: tuple[str, ...] = ()) -> None:
     """Write templates and image build contexts only. Use a private output directory."""
-    app = App(outdir=str(outdir), auto_synth=False)
-    stack = Stack(app, config.stack, env=environment)
-    for key, value in {"Owner": owner, "Expires": expires, "Purpose": "synthetic-sale-lab"}.items():
+    context = {}
+    boundary = None
+    if environment is not None:
+        if config.stack != "FestiveOps-Sale" or not owner.strip():
+            raise ValueError("Automatic cleanup requires the owned FestiveOps-Sale stack")
+        expiry = datetime.fromisoformat(expires)
+        now = datetime.now(UTC)
+        if expiry.utcoffset() is None or not now < expiry <= now + timedelta(hours=4):
+            raise ValueError("Specify a future expiry with an offset within four hours")
+        # Scheduler accepts whole UTC seconds. Never round an expiry down.
+        expiry = expiry.astimezone(UTC)
+        if expiry.microsecond:
+            expiry = expiry.replace(microsecond=0) + timedelta(seconds=1)
+        expires = expiry.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if (environment.region != "ap-south-1" or len(set(zones)) != 2 or len(zones) != 2
+                or not all(re.fullmatch(r"ap-south-1[a-z]", zone) for zone in zones)):
+            raise ValueError("Live synthesis requires two distinct Mumbai Availability Zones")
+        # The operator deploys a prebuilt assembly, so the CLI cannot rerun the app for context.
+        context[f"availability-zones:account={environment.account}:region={environment.region}"] = list(zones)
+        boundary = PermissionsBoundary.from_arn(Fn.sub(
+            "arn:aws:iam::${AWS::AccountId}:policy/FestiveOpsTaskBoundary-ap-south-1"))
+    app = App(outdir=str(outdir), auto_synth=False, context=context)
+    stack = Stack(app, config.stack, env=environment, permissions_boundary=boundary)
+    stack.template_options.metadata = {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"}}
+    for key, value in {"Owner": owner, "Expires": expires, "Purpose": "synthetic-sale-lab",
+                       "AutoCleanup": "enabled"}.items():
         Tags.of(stack).add(key, value)
     vpc = ec2.Vpc(stack, "Network", max_azs=2, nat_gateways=0,
                   subnet_configuration=[ec2.SubnetConfiguration(name="Tasks", subnet_type=ec2.SubnetType.PUBLIC)])
@@ -150,7 +198,20 @@ def synthesize(config: Lab, outdir: Path, owner: str, expires: str,
         MetricNamespace=metric_namespace, LogGroupName=group.log_group_name)
     for name, value in outputs.items():
         CfnOutput(stack, name, value=value)
+    start = expires if environment else CfnParameter(stack, "ExpiryUTC", type="String").value_as_string
+    _add_expiry(stack, start)
     app.synth()
+    if environment is not None:
+        manifest = json.loads((outdir / "manifest.json").read_text())
+        template = json.loads((outdir / f"{config.stack}.template.json").read_text())
+        tags = manifest["artifacts"][config.stack]["properties"].get("tags", {})
+        if any(tags.get(k) != v for k, v in {"AutoCleanup": "enabled", "Owner": owner,
+                "Purpose": "synthetic-sale-lab", "Expires": expires}.items()):
+            raise ValueError("Missing stack tags for automatic cleanup")
+        selected = [r["Properties"]["AvailabilityZone"] for r in template["Resources"].values()
+                    if r["Type"] == "AWS::EC2::Subnet"]
+        if manifest.get("missing") or len(selected) != 2 or any(z not in selected for z in zones):
+            raise ValueError("Incomplete CDK assembly or unexpected subnet placement")
 
 
 if __name__ == "__main__":

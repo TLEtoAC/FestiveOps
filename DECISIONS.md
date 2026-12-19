@@ -52,3 +52,23 @@
 **Consequences.** Public IPv4 is billed. No direct internet ingress is permitted. CDK asset repositories can outlive the stack. A single operator must supervise expiry and teardown. The standby is provisioned for later routing work.
 
 Phase 3 review · 2026-12-18. ADR 005 remains in force. The USD 20 ceiling covers eligible credits only. Account access checks precede any deployment.
+
+## ADR 006 · Phase 3 · 2026-12-19 · Deployment and runtime authority
+
+**Context.** A default CDK bootstrap can confer administrator access. The operator also needs to inspect tasks before teardown. The combined operator grants exceeded the IAM user inline policy limit.
+
+**Decision.** Use a dedicated Mumbai bootstrap with scoped publishing, lookup, deployment and execution roles. Apply a permissions boundary to live task and execution roles. Attach a separate customer-managed operator policy. Supply two verified zones as CDK context before creating the assembly.
+
+**Alternatives considered.** Broad administrator grants simplify setup but widen the impact of mistakes. Fixed zone names couple the assembly to a specific account. Passing a directory with unresolved context left placeholders in the generated subnets.
+
+**Consequences.** The operator can modify checkout and primary services. The bootstrap remains specific to this lab. Review generated names when upgrading CDK. Some regional permissions extend beyond one resource. Use a dedicated sandbox. Collecting telemetry needs further read access. See [AWS setup](docs/aws-setup.md).
+
+## ADR 007 · Phase 3 · 2026-12-19 · Costs and expiry
+
+**Context.** A stopped terminal cannot supervise a running lab. Billing data arrives too late to serve as a shutdown clock. This extends ADR 005.
+
+**Decision.** Check reported spend before new work. Preserve reset and teardown on billing failures. Install the scheduler group and restricted role separately. Make lab resources depend on a timer targeting the unique lab stack ID.
+
+**Alternatives considered.** A laptop timer stops working offline. A recurring account-wide deletion job could touch unrelated workloads. Budget alerts alone cannot enforce an expiry.
+
+**Consequences.** Early manual deletion also removes the timer. Collect evidence before expiry because orders and logs are disposable. Asset storage persists. Failed deletion requires investigation. The first end-to-end expiry test is outstanding.

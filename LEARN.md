@@ -1,5 +1,7 @@
 <!-- Operator record | Phase 1 | Trace the actual preflight checks -->
-# Phase 1 learning notes · 2026-12-18
+# FestiveOps learning notes
+
+## Phase 1 · 2026-12-18
 
 The shell located the AWS CLI. Its profile supplied a Region. The CLI sent a signed identity request to AWS Security Token Service. This checks who the credentials represent without creating infrastructure.
 
@@ -37,3 +39,16 @@ CheckoutTest.duplicateOrder posts the same demo key twice. Checkout.checkout loo
 For 503 inspect Checkout.unavailable and the dependency field. For a missing customer count inspect Window.record and Window.data in lab/load/metrics.py. For an apparently successful deployment that still uses normal payment inspect verify_services in infra/operator.py. For missing ALB registrations inspect the listener targets, task port and security group paths in infra/sale.py.
 
 Phase 3 review · 2026-12-18. inspect_account in infra/preflight.py separates successful identity verification from service access. probe removes raw AWS messages from the report. A denied billing check cannot hide the CloudFormation result.
+
+## Phase 3 · 2026-12-19 · Reading deployment failures
+
+The zone fix is a worked example of why a successful synthesis can still produce an unusable deployment. The first live-target assembly contained dummy1a and dummy1b. The CLI received an existing directory and could not ask the application to synthesize again. Now [lookup_zones](infra/operator.py) assumes the lookup role and filters for available standard zones. [synthesize](infra/sale.py) supplies that list to the CDK app. The observed subnets were ap-south-1a and ap-south-1b, with an empty missing-context list.
+
+| Symptom | First place to look |
+|---|---|
+| Preflight succeeds, but a service is denied | Read each result from inspect_account. Command success means the report ran. |
+| New runs stop at a budget check | Inspect _spend and check_spending in [spending.py](infra/spending.py). Check subscription presence, period and costs in USD. |
+| Cleanup fails before DeleteStack | operate calls ecs.list_tasks first. Confirm cluster name, operator policy and driver state. |
+| An expiry timer is absent | Check for the sale stack. The persistent cleanup group is empty between runs. During a run inspect SaleExpiry and its dependencies. |
+| The driver exits successfully but recovery is unclear | Window.healthy requires a completion, zero failures and a successful probe. Check three complete minutes, request volume and ALB p95 separately. |
+| A policy looks right but an action fails | Compare live names with [policy patterns](docs/sale-operator-policy.json). Simulation used representative ARNs. Capture the first denial before granting more access. |

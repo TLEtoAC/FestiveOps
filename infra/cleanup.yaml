@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Mumbai FestiveOps sale lab expiry permissions. Only the live sale stack creates a timer.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Rules:
+  MumbaiOnly:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', ap-south-1]
+        AssertDescription: Install in Mumbai only.
+Resources:
+  TimerGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Isolate the scheduler trust relationship from other schedules.
+        must: [Keep the group dedicated to disposable sale stacks.]
+    Properties:
+      Name: festiveops-sale-cleanup
+  ExpiryRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let the dedicated timer initiate normal stack deletion without operator credentials.
+        must: [Never grant access to bootstrap resources or unrelated stacks.]
+    Properties:
+      RoleName: FestiveOpsExpiry-ap-south-1
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !GetAtt TimerGroup.Arn
+      Policies:
+        - PolicyName: DeleteOptedInSaleOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: cloudformation:DeleteStack
+                Resource: !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/FestiveOps-Sale/*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Purpose: synthetic-sale-lab
+                    aws:ResourceTag/AutoCleanup: enabled
+                  'Null':
+                    aws:ResourceTag/Expires: 'false'
+                    aws:ResourceTag/Owner: 'false'
+  TimerAccess:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Permit the CDK execution role to install and remove only the named lab timer.
+        must: [Do not grant the execution role permission to delete other stacks.]
+    Properties:
+      Roles:
+        - !Sub 'cdk-hnb659fds-cfn-exec-role-${AWS::AccountId}-${AWS::Region}'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - scheduler:CreateSchedule
+              - scheduler:GetSchedule
+              - scheduler:DeleteSchedule
+            Resource: !Sub 'arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${TimerGroup}/expire-sale'
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt ExpiryRole.Arn
+            Condition:
+              StringEquals:
+                iam:PassedToService: scheduler.amazonaws.com

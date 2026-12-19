@@ -41,3 +41,11 @@ The operator deferred live testing after two timeouts and requested continued de
 ## 2026-12-18 10:20 UTC · Phase 3 · Codex · Credit ceiling
 
 Recorded USD 20 of credits-only authorization, checked access and added a redacted preflight with a regression test. Verified CDK CLI 2.1151.0 recognizes the local sale assembly. The [live gate](docs/branches/phase-3.md) remains blocked. No failover.
+
+## 2026-12-19 · Phase 3 · Codex · Infrastructure and handoff
+
+- COST3 fixed empty budget handling and introduced account-wide cost checks and a reserve for new experiments. See [ADR 007](DECISIONS.md).
+- IAM3 created the Mumbai bootstrap and verified role assumption. Scoped operator access moved to a managed policy. AZ3 resolved missing account context before deployment. See [ADR 006](DECISIONS.md).
+- TTL3 installed the persistent scheduler permissions. The workload template now orders resource creation after the timer and restricts deletion to the tagged stack ID. Live expiry remains untested.
+- LIVE3 stopped before the sale workload was created. The [branch report](docs/branches/phase-3.md) separates AWS observations from IAM simulations, offline tests and open trials.
+- REVIEW3 updated the [project handoff](README.md), runbooks and five knowledge files. Telemetry access, live calibration, teardown and provider verification remain open. No Astra session or failover.

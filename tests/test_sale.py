@@ -87,10 +87,11 @@ def test_preflight_redacts_denials():
     session.client.return_value.get_caller_identity.return_value = {"Account": "sensitive"}
     session.client.return_value.get_credits.side_effect = ClientError(
         {"Error": {"Code": "AccessDeniedException", "Message": "sensitive"}}, "GetCredits")
-    session.client.return_value.describe_budgets.return_value = {"Budgets": []}
+    session.client.return_value.describe_budgets.return_value = {"ResponseMetadata": {"HTTPStatusCode": 200}}
     session.client.return_value.describe_stacks.return_value = {"Stacks": [{"StackStatus": "CREATE_COMPLETE"}]}
     session.client.return_value.get_parameter.return_value = {"Parameter": {"Value": "example"}}
     session.client.return_value.get_service_quota.return_value = {"Quota": {"Value": 2}}
     report = inspect_account(session, "demo")
     assert "sensitive" not in str(report) and "AccessDeniedException" in report.values()
     assert report["CloudFormation"] == "CREATE_COMPLETE"
+    assert report["Budgets visible (first page)"] == 0

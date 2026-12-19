@@ -1,5 +1,7 @@
 <!-- Operator record | Phase 1 | Observed preflight and pending gates -->
-# Phase 1 flow · 2026-12-18
+# FestiveOps flows
+
+## Phase 1 · 2026-12-18
 
 ```mermaid
 flowchart TD
@@ -45,4 +47,28 @@ The operator validates scope and account, then synthesizes an account-bound asse
 
 Complete UTC minutes go to CloudWatch, including separate probe timing. Reset restores normal capacity and verifies the actual revision. A failed launch can leave a fault active. Inspect before resetting. A process restart cannot resume a launch automatically. No cloud path or alarm has been observed yet.
 
-Phase 3 review · 2026-12-18. The read-only preflight collects independent account checks before the existing operator path. The current run stopped before deployment due to subscription and authorization errors.
+Phase 3 review · 2026-12-18. The read-only preflight collects independent account checks before the existing operator path. The initial preflight stopped on subscription and authorization errors. The December 19 update below supersedes that status.
+
+## Phase 3 · 2026-12-19 · Deployment and expiry
+
+The setup stacks and the read-only checks ran in Mumbai. The workload portion below is implemented but has not run to completion. See [operator commands](TESTING.md) and [pause evidence](docs/branches/phase-3.md).
+
+```mermaid
+flowchart TD
+    A[Operator confirms scope and expiry] --> B[Verify identity, alerts, spend and credits]
+    B -->|Missing or unsafe| X[Refuse new work]
+    B -->|Allowed| C[Check for an existing stack and resolve two zones]
+    C --> D[Validate template, subnet placement and tags]
+    D -->|Incomplete| X
+    D --> E[Review CDK changes and publish assets]
+    E --> F[Create expiry schedule first]
+    F --> G[Provision lab resources]
+    G --> H[Check health and run bounded traffic]
+    H --> I[Export evidence and confirm stack ID]
+    I --> J[Manual deletion]
+    F -->|At expiry even if disconnected| K[Scheduler requests deletion by ID]
+    J --> L[CloudFormation removes lab and timer]
+    K --> L
+```
+
+A restarted operator must inspect live state. A repeated deployment refuses an existing sale stack. Reset and teardown remain independent of billing queries. Expiry runs in AWS even when local commands stop. A failed delete can leave resources behind. Check stack events, task state and remaining network resources before opening another run.

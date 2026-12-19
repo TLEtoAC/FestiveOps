@@ -1,5 +1,7 @@
 <!-- Operator record | Phase 1 | Environment inventory and evidence index -->
-# FestiveOps · Phase 1 · 2026-12-18
+# FestiveOps · implementation reference
+
+[Project handoff](README.md) · [Phase 3 status](docs/branches/phase-3.md)
 
 [Branch report](docs/branches/phase-1.md) · [Operator tests](TESTING.md) · [Flow](FLOW.md) · [Debugging](LEARN.md) · [Decisions](DECISIONS.md) · [History](CHANGELOG.md)
 
@@ -55,6 +57,18 @@ The adapter profile in environments/sale-lab/lab.toml controls lab sizing and un
 
 Shop selects APP_ROLE at startup. GET /health is local liveness. POST /checkout accepts an Idempotency-Key of 1–128 letters, digits or characters in _ . : - with no body. It returns completed on success, 400 for invalid input or 503 on dependency failure. POST /pay is available only on the payment role. No real order or card data is used.
 
-infra.sale defines the stack. infra.operator runs manual, single-operator experiments. Driver exits and deployment waiters do not prove recovery. The current control plane has no automatic teardown or incident-handling authority.
+infra.sale defines the stack. infra.operator runs manual, single-operator experiments. Driver exits and deployment waiters do not prove recovery. The AWS expiry control below handles lab cleanup. Automated incident remediation remains future work.
 
 Phase 3 update · 2026-12-18. Use `npm install --prefix .venv/cdk-cli --ignore-scripts --no-audit --no-fund --save-exact aws-cdk@2.1151.0` to reproduce the local CLI. The operator prefers this binary and otherwise searches PATH. After `make synth-sale`, run `.venv/cdk-cli/node_modules/.bin/cdk list --app cdk.sale.out --no-notices`. The local assembly listed FestiveOps-Sale. See the [preflight notes](docs/aws-setup.md).
+
+## Phase 3 · 2026-12-19 · Infrastructure reference
+
+| Entry point | Inputs and results |
+|---|---|
+| [Preflight](infra/preflight.py) | Reads credentials through the AWS SDK chain. Returns an independent summary for each API. An omitted Budgets list counts as zero. |
+| [Spending checks](infra/spending.py) | Uses decimal USD, UTC dates, two budget definitions, alert thresholds, email subscription presence and enabled credit amounts. A missing read blocks new work. |
+| [Bootstrap renderer](infra/bootstrap.py) and [execution grants](infra/execution.py) | The local CLI supplies resource version 34. The renderer emits JSON for an administrator. The configured account already has this stack. |
+| [Operator](infra/operator.py) and [sale synthesis](infra/sale.py) | LAB_ACCOUNT, LAB_REGION, LAB_OWNER and LAB_CONFIRM identify the target. Launch also requires LAB_EXPIRES with UTC offset and LAB_BUDGET_REVIEWED=yes. LAB_DELETE must match the full stack ID for early deletion. |
+| [Cleanup](infra/cleanup.yaml) | The persistent group trusts Scheduler for that account and group. The workload owns the schedule and supplies the full stack ID. |
+
+The last local checks used Docker Desktop engine 29.6.1, cfn-lint 1.64.0 and cfn-guard 3.4.0. The [test runbook](TESTING.md) separates local validation from paid operations. Keep generated account-bound assemblies, rendered policies, provider settings and cloud transcripts private.

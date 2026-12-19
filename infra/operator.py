@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -11,8 +12,29 @@ import boto3
 from aws_cdk import Environment
 
 from .sale import digest, settings, synthesize
+from .spending import check_spending
 
 FAULTS = ("surge", "payment-down", "slow-payment")
+
+
+def lookup_zones(session, account):
+    """Use the bootstrap lookup role for read-only discovery in the verified account."""
+    region = session.region_name
+    if region != "ap-south-1":
+        raise ValueError("The sale lab is configured for Mumbai only")
+    role = f"arn:aws:iam::{account}:role/cdk-hnb659fds-lookup-role-{account}-{region}"
+    credentials = session.client("sts").assume_role(
+        RoleArn=role, RoleSessionName="FestiveOpsZoneLookup", DurationSeconds=900)["Credentials"]
+    ec2 = session.client("ec2", aws_access_key_id=credentials["AccessKeyId"],
+                         aws_secret_access_key=credentials["SecretAccessKey"],
+                         aws_session_token=credentials["SessionToken"])
+    response = ec2.describe_availability_zones()
+    zones = sorted({z["ZoneName"] for z in response["AvailabilityZones"]
+                    if z["State"] == "available" and z["ZoneType"] == "availability-zone"
+                    and z["RegionName"] == region and re.fullmatch(r"ap-south-1[a-z]", z["ZoneName"])})
+    if len(zones) < 2:
+        raise ValueError("Fewer than two available Mumbai Availability Zones")
+    return tuple(zones[:2])
 
 
 def authorize(env, stack, now):
@@ -22,7 +44,7 @@ def authorize(env, stack, now):
         raise ValueError("Set LAB_CONFIRM to the configured stack and specify LAB_ACCOUNT, LAB_REGION and LAB_OWNER")
     if env.get("LAB_ACTION") == "lab-up":
         expiry = datetime.fromisoformat(env["LAB_EXPIRES"])
-        if not now < expiry <= now + timedelta(hours=4):
+        if expiry.utcoffset() is None or not now < expiry <= now + timedelta(hours=4):
             raise ValueError("Specify a timezone-aware expiry within four hours")
         if env.get("LAB_BUDGET_REVIEWED") != "yes":
             raise ValueError("Review budget, coverage and cleanup before deployment")
@@ -64,6 +86,8 @@ def operate(action, case, env):
     session = boto3.Session(region_name=env["LAB_REGION"])
     if session.client("sts").get_caller_identity()["Account"] != env["LAB_ACCOUNT"]:
         raise ValueError("unexpected AWS account")
+    if action in {"lab-up", "baseline", "inject"}:
+        check_spending(session, env["LAB_ACCOUNT"], now)
     cf = session.client("cloudformation")
     if action == "lab-up":
         # An existing stack must never be adopted by this one-off deployment.
@@ -77,9 +101,11 @@ def operate(action, case, env):
             raise ValueError("stack already exists")
         assembly = Path("cdk.sale.out")
         synthesize(cfg, assembly, env["LAB_OWNER"], env["LAB_EXPIRES"],
-                   Environment(account=env["LAB_ACCOUNT"], region=session.region_name))
+                   Environment(account=env["LAB_ACCOUNT"], region=session.region_name),
+                   zones=lookup_zones(session, env["LAB_ACCOUNT"]))
         local_cli = Path(".venv/cdk-cli/node_modules/.bin/cdk")
         cli = str(local_cli) if local_cli.is_file() else "cdk"
+        print("Automatic sale stack deletion starts at or shortly after", env["LAB_EXPIRES"], flush=True)
         subprocess.run([cli, "deploy", "--app", str(assembly), cfg.stack, "--require-approval", "any-change"],
                        env=dict(env, AWS_REGION=session.region_name, AWS_DEFAULT_REGION=session.region_name),
                        check=True)
@@ -111,7 +137,9 @@ def operate(action, case, env):
     if out["ProfileDigest"] != digest(cfg):
         raise ValueError("local profile differs from the deployed lab")
     expiry = next(tag["Value"] for tag in stack["Tags"] if tag["Key"] == "Expires")
-    if now + timedelta(seconds=cfg.run_seconds) >= datetime.fromisoformat(expiry):
+    # Leave time for driver startup, final metrics and stopped-task cleanup.
+    needed = timedelta(seconds=cfg.run_seconds, minutes=5)
+    if datetime.now(UTC) + needed >= datetime.fromisoformat(expiry):
         raise ValueError("insufficient experiment time before cleanup")
     waiter.wait(cluster=cluster, services=services)
     verify_services(ecs, cluster, services, out["NormalTask"], 1)
@@ -128,7 +156,7 @@ def operate(action, case, env):
             waiter.wait(cluster=cluster, services=[primary])
             verify_services(ecs, cluster, services, change.get("taskDefinition", out["NormalTask"]),
                             change.get("desiredCount", 1))
-    if datetime.now(UTC) + timedelta(seconds=cfg.run_seconds) >= datetime.fromisoformat(expiry):
+    if datetime.now(UTC) + needed >= datetime.fromisoformat(expiry):
         raise ValueError("lab expiry too close, reset before cleanup")
     result = ecs.run_task(cluster=cluster, taskDefinition=out["DriverTaskArn"], launchType="FARGATE",
         startedBy="festiveops-lab", networkConfiguration={"awsvpcConfiguration": {
