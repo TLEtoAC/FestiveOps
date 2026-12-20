@@ -117,3 +117,23 @@ All six recoveries passed. Outages triggered the failed count alarm twice and sl
 ### 20 December 2026 IST · Manual shutdown
 
 CloudFormation initially failed on ecs:DeregisterTaskDefinition for all five task revisions. Retried deletion retaining only those five records and separately deregistered them, verifying INACTIVE for each. CloudFormation reached DELETE_COMPLETE. Verified absence of the lab cluster, ALB, ENIs, VPC, table, logs and timer. Bootstrap storage remained (252,306,419 ECR bytes and 106,564 S3 bytes). Budget alerts and setup stacks were preserved. Before redeployment, fix and test the execution role's deregistration permission. Automatic deletion alone would have encountered the same blocker.
+
+### 20 December 2026 UTC · Second live deployment
+
+CloudFormation updated CDKToolkit. ECS requires a wildcard resource for deregistration. IAM simulation allowed the dedicated execution role to deregister in Mumbai and denied the US East control. The deployment created a fresh stack with an enabled timer bound to its ID, one healthy target and three stable services. [Stack snapshot](deployment-20261220.json) and [redacted measurements](faults-20261220.json) contain no credentials or operator IDs.
+
+| Full minutes UTC | Profile | Completed / attempts | Failed | Worst p95 ms | Peak CPU % |
+|---|---|---:|---:|---:|---:|
+| 03:46–03:49 | Baseline | 1,200 / 1,200 | 0 | 16.9 | 11.7 |
+| 03:52–03:55 | 200 users | 46,772 / 46,789 | 17 | 1397.6 | 95.3 |
+| 03:58–04:01 | Recovery | 1,200 / 1,200 | 0 | 10.3 | 3.3 |
+| 04:04–04:07 | 200 users | 46,244 / 46,244 | 0 | 606.0 | 68.4 |
+| 04:10–04:13 | Recovery | 1,200 / 1,200 | 0 | 10.0 | 3.0 |
+
+The first surge triggered error, CPU and latency alarms. The error alarm tracks count, so even 17 failures among 10,763 attempts in one minute triggered it below the 1% rate threshold. Latency and CPU improved during the first surge before any reset. The second surge stayed within thresholds. Neither manual return to the baseline establishes a causal benefit from scaling. Two repeatable saturation breaches remain unproven.
+
+The capacity section stores a later ECS snapshot. Its Checkout, Primary and Standby arrays hold running count, desired count, rollout state, deployment count and deployment update time. maxByMinute uses maximum checkout memory percent and maximum CPU percent for both payment services during surge minutes. The policy preview treats this as historical context only.
+
+### 20 December · Verified teardown
+
+The operator initiated early shutdown after exporting measurements. CloudFormation reported DELETE_COMPLETE for the sale stack and all 57 resources without manual deregistration. The lab cluster, load balancer, network interfaces, VPC, orders table, logs and timer were absent on a separate read. The persistent bootstrap, stored assets, cleanup role and budgets remain. This proves a stack deletion under the revised policy. Scheduled invocation at expiry was not exercised.

@@ -72,3 +72,7 @@ flowchart TD
 ```
 
 A restarted operator must inspect live state. A repeated deployment refuses an existing sale stack. Reset and teardown remain independent of billing queries. Expiry runs in AWS even when local commands stop. A failed delete can leave resources behind. Check stack events, task state and remaining network resources before opening another run.
+
+## Phase 3 evidence into durable intake
+
+CloudWatch exports → normalized alarm transitions → local SQLite receipts and work items → measurement-based suggestions → fresh-window verification. A repeated delivery after a lost acknowledgement leaves one work item. A later ALARM starts another occurrence. An OK message prompts verification. Idle telemetry is insufficient evidence. The AWS variant routes exact alarm ARNs through EventBridge and SQS into DynamoDB. It has offline test coverage only. There is no connection from this observer to a live actuator.

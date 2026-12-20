@@ -72,3 +72,7 @@ Phase 3 review · 2026-12-18. ADR 005 remains in force. The USD 20 ceiling cover
 **Alternatives considered.** A laptop timer stops working offline. A recurring account-wide deletion job could touch unrelated workloads. Budget alerts alone cannot enforce an expiry.
 
 **Consequences.** Early manual deletion also removes the timer. Collect evidence before expiry because orders and logs are disposable. Asset storage persists. Failed deletion requires investigation. The first end-to-end expiry test is outstanding.
+
+## 008 · Phase 3 · Restore teardown before a second run
+
+ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerservice.html) without resource-level scoping. Yesterday the family-specific grant left five revisions behind and blocked dependent deletion. With explicit approval the CDK execution role now grants that one action on all task definitions in Mumbai. Service updates and cluster deletion keep their existing resource restrictions. This broadens deregistration for every stack using that execution role. The CloudFormation update and full manual teardown succeeded.

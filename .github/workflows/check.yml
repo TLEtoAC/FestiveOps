@@ -4,7 +4,7 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  phase-3:
+  incident-replay:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,4 +20,4 @@ jobs:
         with:
           distribution: corretto
           java-version: '21'
-      - run: make check-3
+      - run: make check-4

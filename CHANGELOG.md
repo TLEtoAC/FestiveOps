@@ -60,3 +60,9 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 
 - [Six trials and six recoveries](docs/branches/phase-3.md) completed. Outage and latency breaches reproduced twice each. Higher-load calibration deferred.
 - Reset now skips unchanged services and passes task roles only for revision changes. Temporary IAM access removed after testing.
+
+## 2026-12-20 · Live surge calibration and incident replay
+
+- Changed the Phase 3 surge profile to 200 users. [One trial breached the limits](docs/branches/phase-3.md) and one stayed healthy. Both recovery checks passed.
+- Fixed the Mumbai CloudFormation execution policy for task deregistration. Left the operator's role-passing scope unchanged.
+- Added [the offline review](demo/index.html), durable local intake, AWS queue and DynamoDB adapters, a read-only optional investigator, a policy preview and [reproduction commands](TESTING.md).

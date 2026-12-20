@@ -46,8 +46,10 @@ def execution_statements():
                   StringLike={"ec2:ResourceTag/aws:cloudformation:stack-name": "FestiveOps-Sale"}),
         _regional("ecs", "RegisterTaskDefinition DescribeTaskDefinition ListTaskDefinitions ListClusters "
                   "ListServices DescribeClusters DescribeServices ListServiceDeployments DescribeServiceDeployments"),
+        # ECS evaluates deregistration against "*" even for a single revision.
+        _regional("ecs", "DeregisterTaskDefinition"),
         _regional("ecs", "CreateCluster DeleteCluster UpdateCluster UpdateClusterSettings CreateService "
-                  "UpdateService DeleteService DeregisterTaskDefinition TagResource UntagResource ListTagsForResource",
+                  "UpdateService DeleteService TagResource UntagResource ListTagsForResource",
                   "cluster/FestiveOps-Sale-* service/FestiveOps-Sale-*/* task-definition/FestiveOpsSale*:*"),
         _regional("elasticloadbalancing", "DescribeListeners DescribeListenerAttributes DescribeLoadBalancerAttributes "
                   "DescribeLoadBalancers DescribeTags DescribeTargetGroups DescribeTargetGroupAttributes "

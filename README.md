@@ -3,14 +3,22 @@
 
 FestiveOps investigates service incidents and tests whether a proposed fix actually restores customer experience. It starts with a small question. If checkout gets slow during a sale, should the operator add checkout capacity, restore a failed payment service, or investigate a slow dependency? The same latency alarm can appear in all three cases.
 
-**19 December 2026 · Phase 3 deployed in Mumbai.** CloudFormation created the sale stack. ECS reported one running task for each service and the internal load balancer reported a healthy checkout target. All three tasks landed in ap-south-1a. This single run provides no evidence of cross-zone failover. See the [live run record](docs/branches/phase-3.md) for timing and acceptance evidence. There is no live autonomous incident worker.
+**20 December · Winter Hacks.** For a gift shop facing its Christmas shipping cutoff, a fast response can still mean a failed purchase. In one measured outage, all 1,200 purchases failed even though the worst full-minute p95 was below 10 ms.
+
+[Watch the 108-second captioned demo](demo/FestiveOps-demo.mp4)
+
+**Try it in a browser.** Open [demo/index.html](demo/index.html) locally. Switch between failed purchases, order counts, latency and CPU. All eight trials replay real synthetic AWS traffic. No credentials are required. See the [short write-up](docs/winter-hacks.md) and [measurement record](docs/branches/phase-3.md).
 
 | Milestone | Evidence | Remaining work |
 |---|---|---|
 | [Phase 1 · Foundation](docs/branches/phase-1.md) | Local package, provider contract tests and storage templates. Integrated in `8428675`. | Live model exchange deferred after two timeouts. |
 | [Phase 2 · Incident replay](docs/branches/phase-2.md) | Both deterministic cases passed. Integrated in `f13ab35`. | In-memory state lasts for one process. |
-| [Phase 3 · Sale lab](docs/branches/phase-3.md) | Workload and controls in `e0c6aab`, preflight in `a229fd2`, subsequent cloud setup and tests on `phase-3/sale-lab`. | **Baseline passed** with 1,200 completed checkouts in four full minutes. Six trials and recoveries completed. Both 40-user surges stayed healthy. Higher-load calibration and teardown verification remain open. |
-| [Phases 4–8 · Roadmap](FestiveOps-Master-Implementation-Plan.md) | Design only. | Persistent intake, investigation, controlled changes, verification and evaluation. |
+| [Phase 3 · Sale lab](docs/branches/phase-3.md) | Workload and controls in `e0c6aab`, preflight in `a229fd2`, subsequent cloud setup and tests on `phase-3/sale-lab`. | **Baseline passed** with 1,200 completed checkouts in four full minutes. Eight trials and eight recovery checks completed. One of two 200-user runs triggered all three alarms. |
+| Phase 4 · Intake | Local persistent replay and concurrent duplicate tests. EventBridge, SQS and DynamoDB code tested offline. | Live queue, worker restart, API and lease validation. |
+| Phases 5–7 · Decisions | Rule-based diagnosis, mock-tested Strands investigator, policy preview and measured recovery checks. | Live model investigation, approvals, isolated execution and sustained-load recovery. |
+| Phase 8 · Evaluation | [Replay](demo/index.html) and [operator checks](TESTING.md). | End-to-end comparison of automated response and baselines. |
+
+The sales demo runs in observation mode. Operators reset the service. No live autonomous worker or payment processor is involved. The [master plan](FestiveOps-Master-Implementation-Plan.md) describes the full design.
 
 ## Try the working incident loop
 
@@ -84,7 +92,7 @@ The [lab profile](environments/sale-lab/lab.toml) defines these initial values. 
 | Trial | Operator change | Evidence to collect |
 |---|---|---|
 | Baseline | Five users for 300 seconds | Three complete healthy minutes, target count and actual task revisions |
-| Surge | Forty users, ramping at five per second | Checkout CPU, target p95, request totals and error fraction |
+| Surge | 200 users, ramping at five per second | Checkout CPU, target p95, request totals and error fraction |
 | Payment down | Primary desired count becomes zero | Failed orders, dependency errors and target health |
 | Slow payment | Primary uses the alternate revision with a 1,500 ms delay and a 3,000 ms timeout | Latency, CPU and payment health compared with surge |
 
@@ -96,7 +104,7 @@ Require at least 100 customer attempts per minute, consistent totals, a heartbea
 |---|---|---|
 | CDKToolkit | Created in ap-south-1, version 34. Deployment, lookup and both publisher roles were assumed successfully. | Persistent. S3 files and ECR images require separate review. |
 | FestiveOps-Cleanup | Created. Dedicated schedule group, expiry role and timer permissions installed. | Persistent. The sale stack owns the temporary schedule. |
-| FestiveOps-Sale | CREATE_COMPLETE. Scheduler targeted this stack ID for deletion from 19:24:34 UTC on 19 December. | Disposable. Verify deletion separately. |
+| FestiveOps-Sale | DELETE_COMPLETE on 20 December. All 57 resources were deleted after the second run. | Disposable. Automatic expiry remains untested. |
 | Two account-wide AWS budgets | Email subscribers and thresholds verified through AWS APIs. | Independent of the lab lifecycle. |
 
 **Spending.** The approved allowance is USD 20 of eligible credits across sessions. The first trial targets less than USD 5. Out-of-pocket spending is not authorized. Account-wide alerts cover USD 1, 5, 10, 15 and 19 before credits and monthly charges above USD 0.01 after credits. [The local guard](infra/spending.py) rejects new launches or tests at USD 15 reported gross cost, any positive monthly net cost, insufficient credits or missing required evidence. Billing can lag. Direct cloud commands bypass the local checks. Recheck costs before resuming.
@@ -107,13 +115,18 @@ Require at least 100 customer attempts per minute, consistent totals, a heartbea
 
 **Expiry.** The operator accepts an absolute timestamp up to four hours ahead. This includes build and deployment time. The sale stack creates its timer before dependent resources. At expiry, EventBridge Scheduler requests normal deletion using the immutable stack ID. It repeats every five minutes while the timer remains. The [cleanup role](infra/cleanup.yaml) checks stack name and tags. Scheduler controls the time. Manual teardown removes the timer too. Neither path guarantees immediate deletion. Export logs and measurements first.
 
-## Where to resume
+## Replay the measured incidents
 
-1. Check the previous stack and timer before any new authorized run. Follow the [AWS checklist](docs/aws-setup.md) and [test runbook](TESTING.md). Confirm credit coverage, alerts, the account and Region, Docker capacity and both persistent stacks.
-2. Confirm access to CloudWatch metric, alarm and log evidence. The seven operator permissions alone do not grant those reads. Check the resolved resource names and the CDK diff. IAM simulation cannot establish that a real deployment will succeed.
-3. Recheck timer creation, placement, ALB health and baseline before further trials. Reproduce each fault **twice**, resetting and measuring recovery between runs. Keep scenario identifiers out of any future model-facing observations.
-4. Export sanitized evidence, confirm deletion and review retained assets and costs. Test scheduled teardown under supervision. Record failures and retry results in the [Phase 3 report](docs/branches/phase-3.md).
-5. Phase 4 begins after live acceptance and review. Its first milestone is durable incident intake that handles duplicate alarm delivery and process restarts.
+After the setup above, run the following locally.
+
+```sh
+make sale-report
+make incident-replay
+make timeline
+make sale-preview
+```
+
+The first command explains possible causes from measurements. The next two import redacted alarm transitions into a restart-safe SQLite timeline and print it again. The preview checks a one-to-two replica change against a recorded snapshot. It has no AWS write path. See [Testing](TESTING.md) for details.
 
 ## Project records
 

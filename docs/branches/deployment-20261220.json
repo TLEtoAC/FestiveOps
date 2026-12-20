@@ -1,0 +1,28 @@
+{
+  "stack": "FestiveOps-Sale",
+  "region": "ap-south-1",
+  "status": "CREATE_COMPLETE",
+  "created": "2026-12-20T03:25:25.432000+00:00",
+  "schedule": "ENABLED",
+  "services": {
+    "Checkout": [
+      1,
+      1,
+      "COMPLETED"
+    ],
+    "Primary": [
+      1,
+      1,
+      "COMPLETED"
+    ],
+    "Standby": [
+      1,
+      1,
+      "COMPLETED"
+    ]
+  },
+  "targets": [
+    "healthy"
+  ],
+  "table": 1
+}

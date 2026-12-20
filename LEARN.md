@@ -52,3 +52,7 @@ The zone fix is a worked example of why a successful synthesis can still produce
 | An expiry timer is absent | Check for the sale stack. The persistent cleanup group is empty between runs. During a run inspect SaleExpiry and its dependencies. |
 | The driver exits successfully but recovery is unclear | Window.healthy requires a completion, zero failures and a successful probe. Check three complete minutes, request volume and ALB p95 separately. |
 | A policy looks right but an action fails | Compare live names with [policy patterns](docs/sale-operator-policy.json). Simulation used representative ARNs. Capture the first denial before granting more access. |
+
+## Phase 3 · Why two flash sales matter
+
+In the [200-user trial](docs/branches/phase-3.md), CPU and latency improved while demand was still high. The second run never crossed those limits. A historical policy preview at 03:52 UTC can justify considering a second task. Reusing that observation to scale several minutes later would ignore fresher measurements. Always recheck the service before acting.

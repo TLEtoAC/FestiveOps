@@ -72,3 +72,10 @@ Phase 3 update · 2026-12-18. Use `npm install --prefix .venv/cdk-cli --ignore-s
 | [Cleanup](infra/cleanup.yaml) | The persistent group trusts Scheduler for that account and group. The workload owns the schedule and supplies the full stack ID. |
 
 The last local checks used Docker Desktop engine 29.6.1, cfn-lint 1.64.0 and cfn-guard 3.4.0. The [test runbook](TESTING.md) separates local validation from paid operations. Keep generated account-bound assemblies, rendered policies, provider settings and cloud transcripts private.
+
+## Phase 3 evidence and later observer components
+
+- [Intake](src/festiveops/intake.py) validates the exact source, account, Region, alarm identifier, service and transition timestamp. The local replay uses redacted identities and a SQLite database under build/. Use one database per immutable export set.
+- [Cloud intake stack](infra/intake.py) synthesizes independently. It exports a consumer policy without attaching it. Live deployment, supervision, lease management and redrive remain unverified. The optional poll command receives and acknowledges one trusted delivery after durable intake. It requires a private JSON configuration with account, table and alarms (three exact ARNs). Do not point this at a production queue.
+- [Read-only investigator](src/festiveops/adapters/sale_investigate.py) uses the selected provider only on explicit invocation. The [rule-based report](src/festiveops/adapters/sale_report.py) and [policy preview](src/festiveops/adapters/sale_policy.py) need no keys. No live AI or automatic remediation is claimed.
+- [Operator commands](TESTING.md) and [Winter Hacks write-up](docs/winter-hacks.md) cover the local demo.

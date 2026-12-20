@@ -25,6 +25,18 @@ def test_execution_scope():
                 assert statement["Condition"]["StringEquals"]["iam:PassedToService"] == "ecs-tasks.amazonaws.com"
 
 
+def test_task_cleanup_scope():
+    """Allow regional deregistration without widening service updates or deletion."""
+    grants = execution_statements()
+    action = "ecs:DeregisterTaskDefinition"
+    grant, = [s for s in grants if action in s["Action"]]
+    assert grant == dict(Effect="Allow", Action=[action], Resource="*",
+                         Condition={"StringEquals": {"aws:RequestedRegion": "ap-south-1"}})
+    for op in ("ecs:UpdateService", "ecs:DeleteService", "ecs:DeleteCluster"):
+        scoped, = [s for s in grants if op in s["Action"]]
+        assert scoped["Resource"] != "*"
+
+
 @pytest.mark.skipif(not Path(".venv/cdk-cli/node_modules/.bin/cdk").is_file(), reason="local CDK CLI required")
 def test_bootstrap_template():
     """Check dedicated trust, small resource footprint and stack-scoped deployment."""

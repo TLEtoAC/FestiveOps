@@ -130,3 +130,30 @@ Complete the [cost and access checklist](docs/aws-setup.md) before this section.
 ## Phase 3 preflight follow-up · 2026-12-18
 
 Run `make aws-preflight` after account access changes. Check each result against the [AWS guide](docs/aws-setup.md). This command makes read-only AWS calls. Keep billing details private.
+
+## 20 December · From the Phase 3 measurements to an incident timeline
+
+From a configured checkout, run the following offline. The local database under build/ is ignored. Running the replay twice leaves one copy of each transition. The original identifiers were redacted, so the importer assigns offline identities by date, alarm and timestamp.
+
+```sh
+make check-4
+make sale-report
+make incident-replay
+make timeline
+make sale-preview
+.venv/bin/python demo/build.py
+```
+
+Open [the viewer](demo/index.html) directly. Compare 03:52 and 04:04 in the two 200-user trials. Run the preview again with an out-of-bounds target. Expect a hold and no effects.
+
+```sh
+.venv/bin/python -m festiveops.adapters.sale_policy docs/branches/faults-20261220.json 03:52 --desired 4
+```
+
+The optional investigator sends four numeric samples and generated evidence references to the selected provider. A configured model and corresponding environment credential are required and usage may incur charges. The final argument selects the last complete minute. No network call is part of the default tests.
+
+```sh
+.venv/bin/python -m festiveops.adapters.sale_investigate docs/branches/faults-20261220.json 03:55
+```
+
+**Offline scope.** Phase 4 tests synthesize a separate AWS intake stack and exercise the DynamoDB client with a test double. They cover 100 concurrent deliveries, restart after commit and before acknowledgement, stale events and missing telemetry. No live queue, DynamoDB worker, operator API or autonomous actuator was deployed. The calculator verifies three healthy full minutes from measurements. A queue transition to OK alone does not establish recovery.

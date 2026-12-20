@@ -32,3 +32,18 @@ lab-up baseline inject demo-reset lab-down:
 .PHONY: aws-preflight
 aws-preflight:
 	$(PYTHON) -m infra.preflight
+
+.PHONY: sale-report
+sale-report:
+	@for file in docs/branches/faults-*.json; do $(PYTHON) -m festiveops.adapters.sale_report "$$file" || exit 1; done
+
+.PHONY: check-4 incident-replay timeline
+check-4: check-3 incident-replay
+incident-replay:
+	$(PYTHON) -m festiveops.intake replay docs/branches/faults-*.json
+timeline:
+	$(PYTHON) -m festiveops.intake timeline
+
+.PHONY: sale-preview
+sale-preview:
+	$(PYTHON) -m festiveops.adapters.sale_policy docs/branches/faults-20261220.json 03:52
