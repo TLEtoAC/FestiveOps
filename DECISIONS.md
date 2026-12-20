@@ -126,3 +126,13 @@ ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-aut
 **Alternatives considered.** Direct ECS calls from the worker loop without receipts or fencing tokens would allow split-brain scaling during worker replacement.
 
 **Consequences.** Duplicate `action_id` dispatches return the recorded `ActionReceipt` without calling AWS again, stale fencing tokens or oversized targets fail with `409`, and uncertain timeouts resolve via `reconcile()`.
+
+## ADR 014 · 2026-12-20 · Closed-loop worker with mode guards and stop polling
+
+**Context.** All components (SQS/DynamoDB intake, persistent `Runner`, Strands/Gemini provider, CloudWatch/ECS observer, and isolated actuator) existed separately but lacked a unified worker loop enforcing execution modes and operator stops.
+
+**Decision.** Add `festiveops.worker` (`poll_once` + `process_incident`) wrapping `actuator` in `_ObserveOnlyActuator` whenever `mode != "execute"`, rechecking `stopped_at` in `DynamoIntake` before each `Runner.advance()`, and supporting `monotonic_deadline=False` on `StrandsDecisionProvider` for virtual `Runner` deadlines.
+
+**Alternatives considered.** Checking `stopped_at` only at worker startup would allow an in-flight incident to dispatch an action after an operator hits `stop`.
+
+**Consequences.** The full `SQS → DynamoDB → LLM → Actuator → 3-window Verification` loop runs end-to-end offline with `SqliteRunnerStore` persistence and mode/stop safety; live AWS deployment and comparative trials remain for Step 7.

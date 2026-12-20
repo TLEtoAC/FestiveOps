@@ -38,10 +38,11 @@ def _parse_decision(raw: str, allowed_tools: frozenset[str], known_ids: set[str]
 class StrandsDecisionProvider:
     """Adapt a configured LLM endpoint via Strands to the core DecisionProvider port."""
 
-    def __init__(self, env: dict[str, str], bind_fn=bind):
+    def __init__(self, env: dict[str, str], bind_fn=bind, *, monotonic_deadline: bool = True):
         """Validate provider configuration upfront without making network calls."""
         self.settings = configure(env)
         self._bind = bind_fn
+        self._monotonic_deadline = monotonic_deadline
 
     def decide(
         self,
@@ -50,7 +51,7 @@ class StrandsDecisionProvider:
         deadline: float,
     ) -> ReadRequest | Proposal:
         """Request one typed decision within the monotonic deadline."""
-        remaining = deadline - time.monotonic()
+        remaining = (deadline - time.monotonic()) if self._monotonic_deadline else float(deadline)
         if remaining <= 0:
             raise TimeoutError("Decision deadline already expired")
         return asyncio.run(self._ask(context, allowed_tools, min(remaining, 15.0)))
