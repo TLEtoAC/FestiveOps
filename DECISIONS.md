@@ -86,3 +86,13 @@ ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-aut
 **Alternatives considered.** A continuously deployed worker would demonstrate real delivery but adds operating cost and needs reliable restart handling. Automatic scaling would need fresh authorization, receipt tracking and a way to recover from an ambiguous result.
 
 **Consequences.** Reviewers can replay the measured outcomes without credentials. The evidence cannot establish live AI diagnosis, automatic repairs or a performance advantage. See the [scope comparison](docs/implementation-review.md) for the remaining tests.
+
+## ADR 010 · 2026-12-20 · Persistent runner checkpoints via StateStore
+
+**Context.** `Runner` previously depended directly on in-memory `MemoryStore` (`ADR 004`), discarding all checkpoint counters, observations and timeline events on process exit.
+
+**Decision.** Define a `StateStore` protocol in `core/ports.py` over `State` and `Event` in `core/contracts.py`, keep `MemoryStore` for fast offline replays, and add `SqliteRunnerStore` in `adapters/` for atomic per-incident SQLite persistence with optimistic `expected` version checks.
+
+**Alternatives considered.** Embedding SQLite directly inside `core/runner.py` would violate the cloud/storage-free core import boundary enforced by `tests/test_standards.py`.
+
+**Consequences.** Restarted `Runner` instances resume from the last committed `State` and `Event` history without replaying completed turns or overwriting newer versions. Distributed multi-worker leases and DynamoDB runner state remain for the AWS intake/worker steps.

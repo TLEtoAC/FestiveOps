@@ -77,3 +77,8 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 
 - Verified live `gemini-2.5-flash` two-turn Strands tool exchange via `festiveops.adapters.llm.smoke` (`mode=live`, `execution=false`, matching `response_model=gemini-2.5-flash` and exact synthetic echo).
 - Wired [infra/cdk_cli.py](infra/cdk_cli.py) into [infra/bootstrap.py](infra/bootstrap.py) and [tests/test_bootstrap.py](tests/test_bootstrap.py) so Windows resolves `cdk.cmd` instead of the POSIX shim.
+
+## 2026-12-20 08:27 UTC · Step 2 · Persistent runner checkpoints
+
+- Added `StateStore` protocol in [core/ports.py](src/festiveops/core/ports.py), moved `State` and `Event` to [core/contracts.py](src/festiveops/core/contracts.py) (re-exported by [core/runner.py](src/festiveops/core/runner.py)), and typed `Runner.store` against `StateStore` under [ADR 010](DECISIONS.md).
+- Added [SqliteRunnerStore](src/festiveops/adapters/sqlite_runner_store.py) with atomic `BEGIN IMMEDIATE` version checks and restart/concurrency tests in [tests/test_runner_persistence.py](tests/test_runner_persistence.py).

@@ -39,7 +39,7 @@ flowchart TD
     H -->|Required streak| I[Resolve]
 ```
 
-Each advance commits one version and event. A failed sample resets the streak. Invalid observations or failed ports escalate. Terminal calls are inert. The CLI prints the timeline. Restarting runs a new simulation from the manifest.
+Each advance commits one version and event. A failed sample resets the streak. Invalid observations or failed ports escalate. Terminal calls are inert. The CLI prints the timeline. Restarting with `MemoryStore` starts a new simulation; restarting with `SqliteRunnerStore` reloads the last committed `State` and `Event` timeline and resumes from that checkpoint.
 
 ## Phase 3 · 2026-12-18 · Proposed cloud path with locally tested components
 

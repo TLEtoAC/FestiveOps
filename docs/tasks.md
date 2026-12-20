@@ -69,3 +69,4 @@ Parallel Codex work covered the viewer and CDK intake, the report and DynamoDB a
 ## 2026-12-20 08:08 UTC · Step 1 · Live Gemini smoke and Windows CDK shim
 
 - `STEP1` verified live `gemini-2.5-flash` tool round-trip (`festiveops.adapters.llm.smoke`) and fixed Windows `cdk.cmd` resolution in `infra/bootstrap.py` and `tests/test_bootstrap.py`.
+- `STEP2` added `StateStore` protocol in `core/ports.py`, `SqliteRunnerStore` in `adapters/sqlite_runner_store.py`, and restart/concurrency tests in `tests/test_runner_persistence.py`.
