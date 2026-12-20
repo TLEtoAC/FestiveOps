@@ -137,3 +137,32 @@ def test_scheduled_route(monkeypatch, lose_reply):
     from infra.operator import reset_route
     with pytest.raises(ValueError):
         reset_route(db, "foreign")
+
+
+@mock_aws
+def test_actuator_global_lease():
+    """Overlapping actions fail atomically, including changes to different services."""
+    db = boto3.client("dynamodb", region_name="ap-south-1")
+    db.create_table(TableName="receipts", BillingMode="PAY_PER_REQUEST",
+        AttributeDefinitions=[dict(AttributeName=k, AttributeType="S") for k in ("pk", "sk")],
+        KeySchema=[dict(AttributeName="pk", KeyType="HASH"), dict(AttributeName="sk", KeyType="RANGE")])
+    runtime._claim_write(db, "receipts", "a", "checkout", 100)
+    with pytest.raises(db.exceptions.TransactionCanceledException):
+        runtime._claim_write(db, "receipts", "b", "payment", 129)
+    assert not DynamoIntake(db, "receipts")._read("ACTION#b", "CLAIM")
+    runtime._claim_write(db, "receipts", "b", "payment", 130)
+    with pytest.raises(db.exceptions.TransactionCanceledException):
+        runtime._claim_write(db, "receipts", "a", "checkout", 200)
+
+
+def test_provider_failure_is_sanitized():
+    """Expose a provider HTTP failure without copying credentials into the checkpoint."""
+    def _reject(*args):
+        error = RuntimeError("sensitive provider response")
+        error.status_code = 401
+        raise error
+
+    state = sale_loop.advance("i", dict(status="OPEN", deadline=900), snapshot("slow-payment"),
+                              60, SimpleNamespace(decide=_reject), "execute")
+    assert state["status"] == "ESCALATED" and state["reason"] == "provider_failure"
+    assert state["provider_http_status"] == 401 and "sensitive" not in json.dumps(state)

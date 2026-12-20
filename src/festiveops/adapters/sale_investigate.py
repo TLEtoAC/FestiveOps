@@ -23,7 +23,8 @@ _PROMPT = """Call read_checkout exactly once with no arguments. Respond only wit
 saturation (CPU above 75 percent), unavailable (errors above 1 percent or probe failure),
 slow_dependency (p95 above 0.8 seconds at CPU <=75 percent with good availability),
 healthy (all four minutes within objectives), uncertain (ambiguous evidence).
-targetresponsetime is p95 in seconds. These are symptoms and hypotheses only."""
+targetresponsetime is p95 in seconds. These are symptoms and hypotheses only.
+Return a raw JSON object starting with { and ending with }. No Markdown, code fences or commentary."""
 
 
 class _Finding(BaseModel):
@@ -43,9 +44,10 @@ def _window(evidence, end):
         values = [evidence["series"][field][label] for field in _FIELDS]
         if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values):
             raise ValueError("Invalid measurement")
-        attempted, completed, failed, probe, heartbeat, _, cpu = values
+        # ECS reports utilization relative to allocated CPU. Keep the raw finite measurement.
+        attempted, completed, failed, probe, heartbeat = values[:5]
         if (not all(float(n).is_integer() for n in values[:3]) or attempted < 100
-                or attempted != completed + failed or probe not in (0, 1) or heartbeat != 1 or cpu > 100):
+                or attempted != completed + failed or probe not in (0, 1) or heartbeat != 1):
             raise ValueError("Incomplete minute")
         rows.append(dict(zip(_FIELDS, values), evidence_id=secrets.token_hex(6)))
     return rows

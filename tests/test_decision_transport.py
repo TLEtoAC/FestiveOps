@@ -15,7 +15,7 @@ from festiveops.core.contracts import DecisionContext, ReadRequest
 def test_decision_transport(monkeypatch, identity):
     """Use one JSON decision rather than requiring the smoke-test challenge protocol."""
     client = AsyncMock()
-    reply = dict(kind="read", tool="read_checkout", evidence_ids=[])
+    reply = dict(kind="read", tool="read_checkout", evidence_ids=[], reasoning="Initial checkout measurement required.")
     completion = ChatCompletion(id="offline", created=0, object="chat.completion", model=identity,
         choices=[dict(index=0, finish_reason="stop", message=dict(role="assistant", content=json.dumps(reply)))],
         usage=dict(prompt_tokens=10, completion_tokens=10, total_tokens=20))

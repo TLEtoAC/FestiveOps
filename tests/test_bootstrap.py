@@ -45,6 +45,11 @@ def test_bootstrap_template():
 
     template = render()
     resources = template["Resources"]
+    image, = resources["ContainerAssetsRepository"]["Properties"]["RepositoryPolicyText"]["Statement"]
+    assert image["Principal"] == {"Service": "lambda.amazonaws.com"}
+    assert set(image["Action"]) == {"ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"}
+    assert image["Condition"]["ArnLike"]["aws:SourceArn"]["Fn::Sub"] == (
+        "arn:aws:lambda:ap-south-1:${AWS::AccountId}:function:FestiveOps-Intake-*")
     assert "AdministratorAccess" not in json.dumps(template)
     assert "ReadOnlyAccess" not in json.dumps(template)
     assert "ap-south-1" in str(template["Rules"]["MumbaiOnly"])

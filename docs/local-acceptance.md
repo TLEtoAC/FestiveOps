@@ -52,3 +52,17 @@ Use `dry_run` for policy previews. Only `execute` with `authorize` equal to `Fes
 The signed client uses `python -m festiveops.operator_cli ENDPOINT INCIDENT show`. Review the proposal, digest, evidence, expiry and conditional restoration terms. Use `events` with optional `--cursor`, `stop`, or `approve` or `reject` with `--digest DIGEST --version VERSION`. Grant only the intended execute-api routes to each operator. A stop cannot undo a request already sent to ECS.
 
 Before resetting a lab, disable execution and drain outstanding invocations. The reset operator needs GetItem and UpdateItem on the exact sale routing table limited to the ROUTE#payment key. Check the normal payment revision and fresh baseline before the next trial. Export redacted evidence and remove the matching FestiveOps-Intake stack separately before deleting the sale stack. The sale timer does not remove the intake stack. Expiry inhibits work but does not remove scheduled invocations, retained build assets or secrets.
+
+## Mumbai trial update, 20 December 2026
+
+The [live trial](branches/aws-remediation-20261220.md) used the scoped deployment path in [intake_deploy.py](../infra/intake_deploy.py). The lab operator and owner are set to Sagar in this sandbox. Review those identity checks and the linked secret before adapting the deployment to another account. The command below generates an administrator review template locally from AWS metadata. It does not create the access stack.
+
+```sh
+.venv/bin/python -m infra.intake_deploy setup --account "$LAB_ACCOUNT"
+```
+
+An administrator provisions FestiveOps-IntakeAccess once using the generated template. It owns the empty API, deployment role, CloudFormation role and three runtime roles. Review the Lambda read policy for the CDK image repository as part of the bootstrap update. Deployers can publish code using the worker's model secret and the actuator's permissions. Keep this access limited to trusted operators.
+
+With the owned sale stack active, use the same command with check, observe or dry_run in place of setup. Execution additionally takes execute and --confirm FestiveOps-Sale. It leaves payment restoration disabled by default. The scoped workflow uses a DynamoDB action claim, global lease and per-target cooldown even when reserved Lambda concurrency is unavailable. LAB_SURGE_USERS can reduce a surge below the configured maximum. Always collect evidence first, then use delete with --confirm and the full intake stack ID before deleting the sale lab. The separate access stack and CDK repository persist.
+
+For a credential-free exercise, open [the browser simulator](../demo/simulator.html). Run its regression tests with `node --test tests/simulator.test.mjs`.

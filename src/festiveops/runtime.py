@@ -27,7 +27,8 @@ def _client(name, timeout=5):
 
 
 def _snapshot(db, now):
-    end = (now - 20) // 60 * 60
+    # Allow a full publication interval for ECS metrics in the Mumbai lab.
+    end = (now - 65) // 60 * 60
     names = [ENV[k + "_SERVICE"] for k in ("CHECKOUT", "PAYMENT", "STANDBY")]
     cluster = ENV["ECS_CLUSTER"]
     services = _client("ecs").describe_services(cluster=cluster, services=names)["services"]
@@ -178,6 +179,20 @@ def scheduled(event, context):
             _tick(store, job, now)
 
 
+def _claim_write(db, table, key, target, now):
+    """Claim the action and a global write lease longer than the 20s actuator timeout."""
+    def _lease(name, seconds):
+        return {"Put": dict(TableName=table, Item=_encode(pk="LOCK#" + name, sk="COOLDOWN", until=now + seconds),
+            ConditionExpression="attribute_not_exists(pk) OR #until <= :now",
+            ExpressionAttributeNames={"#until": "until"}, ExpressionAttributeValues={":now": {"N": str(now)}})}
+
+    db.transact_write_items(TransactItems=[
+        {"Put": dict(TableName=table, Item=_encode(pk="ACTION#" + key, sk="CLAIM"),
+                     ConditionExpression="attribute_not_exists(pk)")},
+        _lease("GLOBAL", 30), _lease(target, 60),
+    ])
+
+
 def actuate(event, context):
     """Read the persisted intent independently. Never trust caller-supplied proposals."""
     db = _client("dynamodb")
@@ -214,15 +229,7 @@ def actuate(event, context):
                     (proof["restore_version"] != p.generation or not act._get_receipt(approved)))):
             raise ValueError("Missing independent approval proof")
         act.authorize_route = lambda proposal: proposal == p
-    # Dedicated serial function. Claim each intent once before crossing the ECS boundary.
-    receipt_table = ENV["RECEIPTS_TABLE"]
-    db.transact_write_items(TransactItems=[
-        {"Put": dict(TableName=receipt_table, Item=_encode(pk="ACTION#" + key, sk="CLAIM"),
-                     ConditionExpression="attribute_not_exists(pk)")},
-        {"Put": dict(TableName=receipt_table, Item=_encode(pk="LOCK#" + p.target, sk="COOLDOWN", until=now + 60),
-                     ConditionExpression="attribute_not_exists(pk) OR #until <= :now",
-                     ExpressionAttributeNames={"#until": "until"}, ExpressionAttributeValues={":now": {"N": str(now)}})},
-    ])
+    _claim_write(db, ENV["RECEIPTS_TABLE"], key, p.target, int(time.time()))
     latest = store.get_incident(inc)
     if latest["version"] != meta["version"] or int(time.time()) >= s["expires"]:
         raise ValueError("Authority changed")

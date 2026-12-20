@@ -1,7 +1,4 @@
 <!-- FestiveOps | Project guide | 20 December 2026 -->
-> **2026-12-20 | Local Phase 4 through Phase 8 update**
-> The scheduled sale worker, operator API and isolated actuator now have local tests and deployment templates. Live autonomous recovery remains unverified. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
-
 # FestiveOps
 
 **Can a gift shop still complete orders when its holiday sale goes wrong?**
@@ -9,6 +6,12 @@
 FestiveOps is an incident investigation prototype for a synthetic checkout. It combines completed orders, failed requests, response times, service CPU, alarms and independent test purchases. It suggests a diagnosis and checks whether service recovered over fresh measurement windows.
 
 A payment outage can look fast because failed requests return quickly. In one AWS trial, all 1,200 purchases failed while the worst full-minute p95 was 9.3 ms. In a separate slow-payment test, 795 orders succeeded while p95 exceeded 1.5 seconds.
+
+## Try the incident simulator
+
+Download the repository and open [demo/simulator.html](demo/simulator.html) in your browser. No installation, server, API key or AWS account is needed. Choose **Traffic surge** and click **Run simulation**. Adjust load, payment delay and injected errors while it runs. Compare automatic remediation with a dry run or monitoring only. Choose **Slow payment** to approve or reject failover. Export JSON to inspect each simulated minute.
+
+The browser uses a simplified deterministic model. The [AWS replay viewer](demo/index.html) uses recorded measurements. In a separate [live AWS run](docs/branches/aws-remediation-20261220.md), the scheduled worker and Qwen through Groq triggered two checkout scale-ups. Service health recovered under sustained load, although some overlapping incidents remained unfinished.
 
 ## Set it up locally
 
@@ -99,11 +102,11 @@ flowchart TB
   EB -. Client tests .-> DD
 ~~~
 
-The Python core defines typed observations, proposals, policy decisions and verification. Provider and environment clients live in adapters. The parcel simulator demonstrates deterministic replay. The Java shop is a separate synthetic AWS workload. There is no deployed connection from the shop to an autonomous decision runner.
+The Python core defines typed observations, proposals, policy decisions and verification. Provider and environment clients live in adapters. The parcel simulator demonstrates deterministic replay. The Java shop is a separate synthetic AWS workload. The AWS worker and actuator were deployed for a bounded trial and removed afterward.
 
 The AWS lab uses CDK and CloudFormation, ECS Fargate, an internal Application Load Balancer, CloudWatch, DynamoDB for synthetic orders and EventBridge Scheduler for expiry. A bounded Locust task generates purchases. Each request carries an idempotency key. Operators start and reset faults manually.
 
-## Measured AWS results
+## Earlier AWS trials with manual recovery
 
 Each trial below was run independently. Recovery used a separate run after reset or after returning to baseline. Every recovery passed four complete UTC minutes.
 
@@ -126,13 +129,13 @@ The sale stack was deleted after testing. Saved evidence replays locally and doe
 
 | Phase | Implemented | Still to verify |
 |---|---|---|
-| 1 Foundation | Typed contracts, provider boundaries, bounded runner | Live provider exchange |
+| 1 Foundation | Typed contracts, provider boundaries, bounded runner | Additional model compatibility |
 | 2 Replay | Backlog resolves; frozen queue escalates | Persistent state in the core runner |
 | 3 AWS lab | Synthetic workload, alarms, eight trials and successful teardown | Scheduled expiry and a repeatable 200-user breach |
-| 4 Intake | SQLite replay; EventBridge/SQS/DynamoDB template and offline client tests | Live queue, long-running worker and operator API |
-| 5 Diagnosis | Rules and fake-tested optional Strands investigator | Live model decision on AWS telemetry |
-| 6 Remediation | Tested dry-run scaling preview | Approval-bound live actuator and recovery after uncertain writes |
-| 7 Verification | Three consecutive healthy-window checks | Recovery under continuing load after a real controlled change |
+| 4 Intake | SQLite replay and live EventBridge, SQS, DynamoDB and operator API | Repeated alarm tracking |
+| 5 Diagnosis | Rules and live Strands decisions via Groq | More fault combinations |
+| 6 Remediation | Live dry run and automatic checkout scaling | Approval-bound live actuator and recovery after uncertain writes |
+| 7 Verification | Three consecutive healthy-window checks | Closing all overlapping incidents after recovery |
 | 8 Evaluation | Viewer, video, write-up and measurements | Comparative trials and final submission checks |
 
 ## Is this an installable plugin?

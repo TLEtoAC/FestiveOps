@@ -46,7 +46,13 @@ def render():
         dict(ServerSideEncryptionByDefault=dict(SSEAlgorithm="AES256"))])
     repo = res["ContainerAssetsRepository"]["Properties"]
     repo["RepositoryName"] = repo["RepositoryName"]["Fn::If"][2]
-    repo.pop("RepositoryPolicyText")
+    repo["RepositoryPolicyText"] = _doc([dict(
+        Sid="AllowFestiveOpsIntakeImages", Effect="Allow",
+        Principal={"Service": "lambda.amazonaws.com"},
+        Action=["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+        Condition={"ArnLike": {"aws:SourceArn": _sub(
+            "arn:aws:lambda:ap-south-1:${AWS::AccountId}:function:FestiveOps-Intake-*")}},
+    )])
     files = res["FilePublishingRoleDefaultPolicy"]["Properties"]["PolicyDocument"]["Statement"]
     files[:] = [s for s in files if not any(a.startswith("kms:") for a in s["Action"])]
     for role in roles + ["CloudFormationExecutionRole"]:

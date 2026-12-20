@@ -6,6 +6,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, StringConstraints, NonNegativeInt, PositiveInt
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")]
+Reasoning = Annotated[str, StringConstraints(
+    strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00-\x1F\x7F]+$",
+)]
 
 
 class ReadRequest(BaseModel):
@@ -16,6 +19,7 @@ class ReadRequest(BaseModel):
     kind: Literal["read"] = "read"
     tool: Identifier
     evidence_ids: tuple[Identifier, ...]
+    reasoning: Reasoning | None = None
 
 
 class Record(BaseModel):
@@ -35,6 +39,7 @@ class Proposal(Record):
     generation: NonNegativeInt
     evidence_ids: tuple[Identifier, ...]
     reason: Identifier
+    reasoning: Reasoning | None = None
 
 
 class Observation(Record):

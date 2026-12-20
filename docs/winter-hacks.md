@@ -1,29 +1,36 @@
-<!-- Winter Hacks | Phase 3 | Submission draft -->
-# FestiveOps · Can customers still buy their gifts?
+<!-- Winter Hacks | Phase 3 sale lab and live remediation | Submission draft -->
+# FestiveOps
 
-## Submission write-up
+## What does your project do?
 
-A gift seller has one hour left before the Christmas shipping cutoff. Checkout looks fast. But is anyone actually buying? In one of our AWS experiments, the worst full-minute p95 was just 9.3 ms and **all 1,200 checkouts failed**. A fast error can hide a broken shop.
+A checkout can be fast because every order fails immediately. In one of our AWS payment outage tests, p95 response time was just 9.3 milliseconds and all 1,200 purchases failed. For an online store during a holiday sale, the question that matters is whether customers can actually buy their gifts.
 
-FestiveOps puts successful orders, failures, response times, CPU and an independent test purchase on the same timeline. It uses rules to suggest where to look first. A person decides how to respond. After a reset, FestiveOps checks three consecutive minutes of fresh measurements before reporting recovery.
+FestiveOps helps e-commerce operators, developers and on-call engineers investigate checkout incidents and test recovery safely. It checks completed orders, failures, latency, CPU, payment health and an independent test purchase. That helps distinguish an overloaded checkout from a slow or unavailable payment service.
 
-We built a synthetic shop in Mumbai using AWS CDK and CloudFormation. A Locust task on ECS Fargate sends purchases through an internal Application Load Balancer. Checkout calls a payment service and records orders in DynamoDB. CloudWatch captures metrics and alarm transitions. We stopped payments, added a delay and increased demand in separate experiments. No real customers or payment details were involved.
+When an alarm fires, the worker collects evidence and asks Qwen through Groq for a proposed action with a short explanation. Code checks the evidence, service version and permitted limits before a separate actuator can apply the change. Checkout can scale one replica at a time, up to three. Switching payment traffic to a standby requires human approval. Recovery requires three consecutive healthy minutes.
 
-[Open the local demo](../demo/index.html) after downloading the repo. It replays measured data and requires no AWS credentials. Select **Payment outage** and compare failed orders with latency. Then switch to **Slow payment**. In that trial, all 795 measured purchases succeeded but p95 exceeded 1.5 seconds. The seller has a different problem and needs a different response.
+We tested automatic scaling in an isolated AWS shop with 155 simulated customers. The system scaled checkout from one replica to two and then three. All 27,900 purchases in the final three full minutes succeeded. Across the entire measured run, 3,321 of 157,070 attempts failed. A task needed replacement, and overlapping alarms left some incidents unfinished despite service recovery. These findings give us concrete targets for improving startup reliability and incident tracking.
 
-## Evidence and limits
+To try it without cloud credentials, download the [repository](https://github.com/TLEtoAC/FestiveOps) and open [the simulator](../demo/simulator.html). Adjust traffic, payment delay and errors, compare response modes, or approve a simulated failover. The simulator uses local rules. The [replay viewer](../demo/index.html) shows recorded AWS trials, and the [live run report](branches/aws-remediation-20261220.md) documents automatic scaling.
 
-- [Live run notes](branches/phase-3.md), [AWS service snapshot](branches/deployment-20261220.json) and [first CloudWatch export](branches/faults-20261219.json).
-- The report uses measured signals without trial labels. The viewer adds the operator's labels for comparison. These are diagnostic hypotheses. The operator reset services and returned traffic to baseline manually.
-- The charts compare full UTC minutes. The gap between a fault and the recovery run is omitted from the plot. This does not demonstrate recovery under sustained high load or an autonomous repair.
-- The local parcel simulator is a separate experiment. The sale replay does not call a language model.
+## How did you use AWS in your project?
 
-## Credits and submission notes
+**AWS open source.** We defined infrastructure in Python with the AWS Cloud Development Kit (AWS CDK). We used the Strands Agents SDK to connect the incident investigator to Qwen through Groq, Boto3 and Botocore to collect metrics and sign operator requests, and the AWS SDK for Java 2.x to read payment routing and store synthetic orders in DynamoDB.
 
-AI coding tools used during development include OpenAI Codex and T3 Code. Check the team's full tool list before submission. Core dependencies include [AWS CDK](https://github.com/aws/aws-cdk), [Boto3](https://github.com/boto/boto3), [Spring Boot](https://github.com/spring-projects/spring-boot) and [Strands Agents](https://github.com/strands-agents/sdk-python) under Apache-2.0, plus [Locust](https://github.com/locustio/locust) and [Pydantic](https://github.com/pydantic/pydantic) under MIT. Versions are pinned in the repository's build and dependency files.
+**AWS services.** AWS CloudFormation provisioned an isolated lab in Mumbai. Amazon ECR stored container images. Amazon ECS on AWS Fargate ran the Spring Boot checkout and payment services and a Locust traffic generator behind an internal Application Load Balancer. Amazon CloudWatch collected telemetry and raised alarms. Amazon EventBridge routed alarm changes to Amazon SQS. A scheduled AWS Lambda worker processed them and stored incident history in Amazon DynamoDB. A separate Lambda actuator checked each proposed change and recorded execution receipts. Amazon API Gateway exposed IAM-authenticated incident and approval endpoints. AWS Secrets Manager held the Groq configuration. AWS IAM separated deployment, investigation and execution permissions. AWS Budgets and an EventBridge Scheduler expiry timer helped control lab costs.
 
-The [official event page](https://www.wemakedevs.org/aws/winter) and [rules](https://www.wemakedevs.org/aws/winter/rules) require a public repository, a short write-up, and a public or unlisted YouTube demo under three minutes. Verify both links signed out before submitting.
+## Team leader’s contributions
 
-## Higher demand and safe decisions
+**Sagar Santhosh** led project planning, designed the incident response loop and built the AWS CDK infrastructure, synthetic shop and load tests. He implemented the initial incident intake, telemetry analysis and policy previews, configured model providers, and ran the live AWS experiments. He also built the interactive simulator and replay demo, documented the measured results and verified cleanup of the disposable stacks.
 
-At 200 synthetic users, one trial reached 95.3% checkout CPU and a 1.398 s peak p95. The next trial at the same setting stayed healthy. Across the two recovery runs, all 2,400 measured purchases completed. The dry run suggests reviewing an increase from one checkout replica to two for the overloaded minute. We did not scale the live service. The [second export](branches/faults-20261220.json) lets reviewers reproduce both outcomes.
+## Second team member’s contributions
+
+**Vaidehi** built the restart-safe state store, operator API, approval and stop controls, AWS telemetry observer and Strands decision provider. She implemented the isolated actuator with safeguards against duplicate and stale actions, connected the worker to SQS and DynamoDB, and added recovery verification, payment routing, integration tests and the implementation guide.
+
+## Supporting material
+
+[Demo video](../demo/FestiveOps-demo.mp4) · [Trial measurements](branches/trial-results.csv) · [Implementation guide](guide/README.md) · [Local verification](local-acceptance.md)
+
+Development tools included OpenAI Codex and T3 Code. Core dependencies include [AWS CDK](https://github.com/aws/aws-cdk), [Boto3](https://github.com/boto/boto3), [Spring Boot](https://github.com/spring-projects/spring-boot), [Strands Agents](https://github.com/strands-agents/sdk-python), [Locust](https://github.com/locustio/locust) and [Pydantic](https://github.com/pydantic/pydantic).
+
+The [event page](https://www.wemakedevs.org/aws/winter) and [rules](https://www.wemakedevs.org/aws/winter/rules) provide submission details.

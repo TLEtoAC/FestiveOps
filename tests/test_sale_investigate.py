@@ -90,3 +90,16 @@ def test_fail_before_io(monkeypatch, case):
         evidence["dateUTC"] = "2999-12-31"
     with pytest.raises((KeyError, ValueError)):
         asyncio.run(investigate(evidence, "00:02" if case == "wrap" else "17:09", env))
+
+
+def test_live_ecs_cpu_sample():
+    """Preserve the observed ECS saturation reading without clipping or rounding."""
+    from festiveops.adapters.sale_investigate import _window
+
+    data = _fixture()
+    data["series"]["cpu"]["17:09"] = 100.18667793273926
+    assert _window(data, "17:09")[-1]["cpu"] == 100.18667793273926
+    for invalid in (-1, float("inf"), float("nan")):
+        data["series"]["cpu"]["17:09"] = invalid
+        with pytest.raises(ValueError):
+            _window(data, "17:09")

@@ -106,7 +106,11 @@ def advance(incident, state, facts, now, provider, mode):
         try:
             p = provider.decide(DecisionContext(evidence_ids=(obs.id,), observations=(obs,), history=tuple(s.get("history", []))),
                 frozenset(("read_checkout", rule[1])), time.monotonic() + min(15, s["deadline"] - now))
-        except Exception:
+        except Exception as exc:
+            # Never persist provider messages, request headers or raw responses.
+            code = getattr(exc, "status_code", None)
+            if type(code) is int and 400 <= code < 600:
+                s["provider_http_status"] = code
             return s | dict(status="ESCALATED", reason="provider_failure")
         if isinstance(p, ReadRequest):
             return s | dict(reason="read_next_window")

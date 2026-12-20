@@ -63,7 +63,8 @@ class _DynamicCW:
 
 def _scripted_bind():
     turns = iter([
-        json.dumps({"schema_version": 1, "kind": "read", "tool": "read_checkout", "evidence_ids": []}),
+        json.dumps({"schema_version": 1, "kind": "read", "tool": "read_checkout", "evidence_ids": [],
+                    "reasoning": "No observation yet; read checkout metrics."}),
         json.dumps({
             "schema_version": 1,
             "kind": "propose",
@@ -73,6 +74,7 @@ def _scripted_bind():
             "generation": generation({"deployments": [{"id": "d1"}], "desiredCount": 1}),
             "evidence_ids": ["obs-1"],
             "reason": "cpu_saturation",
+            "reasoning": "p95 latency is 1450 ms with CPU at 84% on one replica; scale to two.",
         }),
     ])
 

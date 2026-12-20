@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident simulator · FestiveOps</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192337;--muted:#606d82;--line:#dfe4eb;--violet:#5446da;--green:#08785e;--red:#bd4226;--mono:ui-monospace,Menlo,monospace}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#f5f7fa;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;accent-color:var(--violet)}
+button,select,a{cursor:pointer}button,select{background:white;border:1px solid var(--line);border-radius:8px;padding:9px 13px;font-weight:550;transition:background .15s}
+button:hover:not(:disabled),a:hover{background:#f1f0ff;color:#4538c9}
+button:disabled{opacity:.46;cursor:default}
+:focus-visible{outline:3px solid #9188ff;outline-offset:3px}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{width:min(1220px,94%);margin:auto}
+.row,nav,.brand,.actions,.chip,.legend{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between}
+nav{height:66px;gap:32px}
+.brand{font-size:20px;letter-spacing:-.8px;font-weight:750;margin-right:12px}
+nav a,nav strong{text-decoration:none;color:var(--muted);height:100%;display:flex;align-items:center;border-bottom:2px solid transparent;font-weight:550}
+nav strong{color:var(--violet);border-color:currentColor}
+.chip{font-size:12px;font-weight:600;color:var(--green);background:#e7f7f1;padding:5px 10px;border-radius:24px;gap:7px;white-space:nowrap}
+.chip:before{content:"";height:7px;width:7px;background:currentColor;border-radius:50%}
+nav .chip{margin-left:auto}
+main{padding:29px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3vw,34px);letter-spacing:-1.35px;line-height:1.2}
+h2{font-size:17px;letter-spacing:-.4px}
+p,.muted,small{color:var(--muted)}
+p{margin-top:5px}
+.actions{flex-wrap:wrap;gap:7px}
+.actions button,.presets button,.primary{display:inline-flex;justify-content:center;align-items:center;gap:8px}
+svg{display:block}
+.presets{display:flex;gap:8px;margin:22px 0 18px;flex-wrap:wrap}
+.presets button{padding:9px 15px;color:#455068;font-size:13px}
+.presets button[aria-pressed=true]{background:#eeecff;border-color:#aaa3fa;color:#4638cb}
+.grid{display:grid;grid-template-columns:312px minmax(0,1fr);gap:18px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 3px #26385904;overflow:hidden}
+aside{padding:21px}
+aside .row button{border:none;color:var(--violet);padding:4px;font-size:13px}
+label,.label{font-size:13px;font-weight:600;display:block}
+.field{margin-top:21px}
+output{font:600 13px var(--mono);padding:4px 8px;background:#f1f0fd;color:#5142cd;border-radius:6px}
+input[type=range]{width:100%;margin:13px 0 5px;display:block;cursor:pointer;height:6px}
+.limits{font-size:11px;color:var(--muted);margin-top:8px}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.check{display:flex;align-items:center;justify-content:space-between;gap:8px}
+input[type=checkbox]{appearance:none;background:#ccd3df;width:35px;height:20px;border-radius:22px;cursor:pointer;margin:0;flex:none}
+input[type=checkbox]:before{content:"";display:block;background:white;width:16px;height:16px;border-radius:50%;margin:2px;box-shadow:0 1px 3px #121a3730}
+input:checked{background:var(--violet)}input:checked:before{transform:translateX(15px)}
+select{width:100%;font-size:13px;margin-top:7px}
+.primary{color:white;background:var(--violet);border-color:var(--violet);font-size:15px;min-height:45px;flex:1}
+.primary:hover:not(:disabled){color:white;background:#4236bf}
+.controls{margin-top:20px;display:flex;gap:8px}
+.controls select{width:70px;margin:0;padding:8px}
+.hint{font-size:12px;margin-top:12px;text-align:center}
+.right{min-width:0;display:grid;gap:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0}
+.stat{padding:0 20px;border-right:1px solid var(--line)}
+.stat:last-child{border:none}
+.stat span,.stat small{display:block;color:var(--muted);font-size:12px}
+.stat b{font-size:clamp(22px,2.4vw,30px);letter-spacing:-1px;display:block;line-height:1.35;margin:4px 0}
+.bad{color:var(--red)}.good{color:var(--green)}
+.chart{background:#121d34;color:white;border-color:#121d34;padding:18px 21px 15px}
+.chart select{color:#f4f7ff;margin:0;width:auto;border:1px solid #40506a;background:#202e47;padding:6px 9px}
+.chart small,.chart .legend{color:#bbcade}
+.legend{font-size:12px;gap:18px;flex-wrap:wrap;margin:8px 0 0}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:17px;border-top:3px solid #9899ff}
+.legend span:nth-child(2) i{border-top:2px dashed #ffba72}
+.legend span:last-child i{border-top:2px dotted #6ee2c3}
+#plot{position:relative;margin-top:9px;height:204px;touch-action:pan-y}
+#plot svg{width:100%;height:100%}
+#tooltip{position:absolute;pointer-events:none;top:0;background:white;color:#192337;padding:6px 10px;border-radius:6px;font:12px var(--mono);box-shadow:0 2px 5px #0002}
+.chart .bottom{border-top:1px solid #30405b;padding-top:12px;margin-top:6px}
+#step{background:transparent;color:white;border-color:#495972;font-size:12px;padding:6px 10px}
+#step:hover{background:#364565}
+#clock{font:13px var(--mono);color:#d6dff0}
+.timeline{padding:18px 21px}
+.timeline .chip[data-state=alert]{background:#fff1e1;color:#934d0e}
+.timeline .chip[data-state=neutral]{background:#eeecff;color:#5042cb}
+#verification{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);margin:12px 0}
+#verification i{width:23px;height:6px;background:#e1e5ed;border-radius:3px}
+#verification i.pass{background:#16ab83}
+#events{list-style:none;margin:0;padding:0;max-height:245px;overflow:auto}
+li{display:flex;gap:12px;padding:12px 0;border-top:1px solid #eef0f5;align-items:baseline;font-size:13px}
+time{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+li div{flex:1}li p{margin:2px 0 0}
+#approval{border:1px solid #f1cb93;background:#fff8ed;padding:12px;border-radius:9px;margin:10px 0}
+#approval button{font-size:13px;margin:8px 5px 0 0}
+details{margin-top:18px;font-size:13px;color:var(--muted)}
+summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:950px){.grid{grid-template-columns:270px minmax(0,1fr);gap:12px}.stat{padding:0 11px}.stat small{font-size:11px}.actions{justify-content:flex-end}.chart{padding:15px}.legend{gap:10px}.intro{flex-wrap:wrap}}
+@media(max-width:760px){.grid{display:block}.right{margin-top:14px}.wrap{width:93%}nav{gap:14px;font-size:13px}.brand{margin:0;font-size:17px;gap:5px}nav .chip{font-size:0;gap:0;padding:6px}main{padding:18px 0}.presets{margin:14px 0;gap:5px}.presets button{padding:7px 9px;font-size:12px}aside{padding:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.field{margin-top:12px}label{font-size:12px}output{padding:3px 5px;font-size:11px}.fields .row{flex-wrap:wrap;gap:4px}hr{margin:14px 0}.stats{grid-template-columns:1fr 1fr;gap:16px 0}.stat:nth-child(2){border:0}.stat{padding:0 16px}.timeline{padding:15px}.actions button{font-size:12px}.chart h2{font-size:15px}.chart select{font-size:12px}.legend{font-size:11px}nav a{font-size:12px}.hint{font-size:11px}}
+</style>
+</head>
+<body>
+<header><nav class="wrap"><div class="brand"><svg width="31" height="31" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#5548df"/><path d="M4 17h6l4-10 5 18 4-10h5" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg>FestiveOps</div><strong>Simulator</strong><a href="index.html">AWS replays</a><span class="chip" title="Local sandbox">Local sandbox</span></nav></header>
+<main class="wrap">
+<div class="row intro"><div><h1>Incident simulator</h1><p>Stress-test checkout and see how the service recovers.</p></div>
+<div class="actions"><button id="reset">↺ &nbsp;Reset</button><button id="export">↓ &nbsp;Export JSON</button></div></div>
+<div class="presets" id="presets" role="group" aria-label="Scenario presets"></div>
+<div class="grid">
+<aside class="panel">
+<div class="row"><h2>Test settings</h2><button id="clear">Clear faults</button></div>
+<div class="fields" id="fields"></div>
+<hr>
+<label class="check">Payment outage<input id="outage" type="checkbox"></label>
+<div class="field"><label for="capacity">Starting checkout replicas</label><select id="capacity"><option value="1">1 replica</option><option value="2">2 replicas</option><option value="3">3 replicas</option></select></div>
+<div class="field"><label for="mode">Response mode</label><select id="mode"><option value="auto">Automatic remediation</option><option value="dry">Dry run · propose only</option><option value="monitor">Monitor only</option></select></div>
+<div class="controls"><button id="run" class="primary">▶ &nbsp; Run simulation</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select></div>
+<p class="hint">1× moves one simulated minute per second.</p>
+</aside>
+<div class="right">
+<section class="panel stats" id="stats" aria-label="Latest sample"></section>
+<section class="panel chart">
+<div class="row"><h2 id="chartTitle">Checkout performance</h2><select id="metric" aria-label="Metric"><option value="latency">p95 latency</option><option value="cpu">Checkout CPU</option><option value="errors">Error rate</option><option value="replicas">Replicas</option><option value="attempts">Attempts / min</option></select></div>
+<div class="legend"><span><i></i><b id="series">Projected p95</b></span><span id="goal"><i></i><b id="goalText"></b></span><span><i></i>Remediation</span></div>
+<div id="plot"><div id="tooltip" hidden></div></div>
+<div class="row bottom"><span id="clock"></span><button id="step">Step +1 min →</button></div>
+</section>
+<section class="panel timeline">
+<div class="row"><h2>Decision timeline</h2><span id="status" class="chip" role="status"></span></div>
+<div id="verification"></div>
+<div id="approval" hidden><strong>Switch payment traffic to standby?</strong><p>Only the simulated payment route will change.</p><button id="approve">Approve switch</button><button id="reject">Reject</button></div>
+<ol id="events"></ol>
+</section>
+</div>
+</div>
+<details><summary>How this simulation works</summary><p>Everything runs in this browser. This simplified model uses deterministic rules and synthetic traffic. It never calls AWS or an LLM. AWS replays show separately recorded measurements.</p><p>Each run starts with two quiet minutes. Active users generate one attempt per second each. Latency rises as demand approaches 140 users per replica. Payment delay affects the primary only. Injected errors persist independently of payment routing and scaling. Two simulated minutes are allowed for a capacity change. The model omits task startup failures and telemetry delays.</p><p>Recovery requires three consecutive minutes with at least 100 attempts, p95 at or below 800 ms, and at most 1% failures. Scaling requires CPU above 75%, healthy payment and at most 1% failures. Limits are three replicas and two changes. A slow primary needs manual failover approval. Change the sliders during playback to alter the next minute. Reset keeps your settings.</p></details>
+</main>
+<script id="engine">
+'use strict';
+const presets = [
+  ['Traffic surge',155,0,0,false,'M2 17l6-6 4 4L22 5m-7 0h7v7'],
+  ['Slow payment',45,1500,0,false,'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],
+  ['Payment outage',40,0,0,true,'M3 5h18v14H3zM3 10h18M7 15h3M2 2l20 20'],
+  ['Error spike',65,0,8,false,'M12 3L2 21h20L12 3Zm0 6v5m0 3v1'],
+  ['Healthy baseline',5,0,0,false,'M2 12h5l3-8 4 16 3-8h5']
+];
+const targets={latency:800,cpu:75,errors:1};
+function initial(config){
+  return {minute:0,replicas:config.capacity,route:'primary',changes:0,passes:0,status:'Ready',
+    history:[],events:[],pending:null,approval:false,incident:false,done:false};
+}
+function record(s,title,detail,action=false){
+  s.events.push({minute:s.minute,title,detail,action});
+}
+function measure(c,s){
+  const users=s.minute<=2?5:c.users;
+  const ratio=users/(140*s.replicas), down=s.minute>2&&c.outage&&s.route==='primary';
+  const delay=s.minute>2&&s.route!=='standby'?c.delay:0;
+  const cpu=Math.min(100,Math.round(6+86*ratio));
+  const attempts=users*60;
+  const failure=down||delay>=3000?100:Math.min(100,(s.minute<=2?0:c.failure)+Math.max(0,ratio-1.35)*17);
+  const failed=Math.round(attempts*failure/100);
+  const latency=down?9:Math.round(32+95*ratio+Math.max(0,ratio-.78)**2*12000+delay);
+  return {minute:s.minute,users,attempts,failed,errors:failed*100/attempts,latency,cpu,
+    replicas:s.replicas,route:s.route,down,delay};
+}
+function decide(s,yes){
+  if(!s.approval)return;
+  s.approval=false;
+  if(yes){
+    s.route='standby';s.changes++;s.passes=0;s.status='Verifying';
+    record(s,'Standby approved','New checkouts will use the standby payment service.',true);
+  }else{
+    s.status='Escalated';s.done=true;
+    record(s,'Switch rejected','Traffic stays on the primary. Operator intervention required.');
+  }
+}
+function advance(s,c){
+  if(s.done||s.approval)return;
+  s.minute++;
+  if(!c.outage&&s.route==='restored')s.route='primary';
+  if(s.pending&&s.pending.at===s.minute){
+    if(s.pending.kind==='scale'){
+      s.replicas++;
+      record(s,'Capacity ready',s.replicas+' checkout replicas are serving traffic.',true);
+    }else{
+      s.route='restored';
+      record(s,'Payment restored','The simulated primary is available again.',true);
+    }
+    s.pending=null;s.status='Verifying';
+  }
+  const m=measure(c,s);
+  const last=s.history.at(-1)?.settings;
+  if(last&&['users','delay','failure','outage'].some(k=>last[k]!==c[k]))record(s,'Settings changed',c.users+' users · '+c.delay+' ms payment delay · '+c.failure+'% injected errors · payment '+(c.outage?'offline':'online')+'.');
+  s.history.push({...m,settings:{...c}});
+  if(s.minute===1)record(s,'Baseline started','Five users establish normal checkout performance.');
+  if(s.minute<=2){s.status='Baseline';return;}
+  if(s.minute===3)record(s,'Test started',m.users+' users · '+m.delay+' ms payment delay · '+m.errors.toFixed(2)+'% errors.');
+  const healthy=m.latency<=800&&m.errors<=1&&m.attempts>=100;
+  if(!healthy&&!s.incident){
+    s.incident=true;s.passes=0;
+    record(s,'Alarm opened',m.down?'Primary payment is unavailable.':m.errors>1?
+      m.failed+' of '+m.attempts+' requests failed, above the 1% limit.':m.latency+' ms p95 exceeds the 800 ms objective.');
+  }
+  if(s.pending){s.status='Applying';return;}
+  if(healthy){
+    s.passes=Math.min(3,s.passes+1);
+    s.status=s.incident?'Verifying':'Healthy';
+    if(s.incident&&s.passes===3){
+      record(s,'Recovery verified','Three consecutive minutes met both checkout objectives.');
+      s.status='Resolved';s.incident=false;
+    }
+  }else{
+    s.passes=0;
+    const scale=m.cpu>75&&m.errors<=1&&!m.down&&m.delay<800&&s.replicas<3;
+    const route=!m.down&&m.delay>=800&&s.route!=='standby';
+    const action=m.down?'restore':route?'switch':scale?'scale':null;
+    const detail=m.down?'Primary payment is offline. Restore one payment replica.':route?
+      'Payment adds '+m.delay+' ms. Switch to the healthy standby.':scale?
+      'CPU is '+m.cpu+'% with healthy payment. Increase checkout replicas from '+s.replicas+' to '+(s.replicas+1)+'.':
+      m.errors>1?'Failures exceed 1%. Investigate availability before scaling.':
+      s.replicas===3?'Three replicas are already running.':'No safe capacity change explains the delay.';
+    const note=(title,reason)=>{if(s.events.at(-1)?.title!==title)record(s,title,reason)};
+    if(c.mode==='monitor'){s.status='Monitoring';note('Monitoring only','No automated changes are enabled.');}
+    else if(c.mode==='dry'){s.status='Dry run';note(action?'Proposal only':'No safe change',detail);}
+    else if(s.changes>=2||!action){
+      s.status='Blocked';note('No safe change',s.changes>=2?'The two-change limit was reached.':detail);
+    }else if(action==='switch'&&s.minute<15){
+      s.status='Approval needed';s.approval=true;record(s,'Failover proposed',detail);
+    }else if(s.minute<=13&&action!=='switch'){
+      s.changes++;s.pending={kind:action,at:s.minute+2};s.status='Applying';
+      record(s,scale?'Scale-out requested':'Payment restart requested',detail,true);
+    }else{s.status='Blocked';note('Too little time','A new change needs two minutes to take effect.');}
+  }
+  if(s.minute===15){
+    s.done=true;s.approval=false;
+    s.status=s.incident?(c.mode==='auto'?'Escalated':'Unresolved'):s.events.some(e=>e.title==='Recovery verified')?'Resolved':'Healthy';
+    record(s,'Test complete',s.incident?'Recovery was not verified within 15 minutes.':s.changes+' changes · checkout is within objectives.');
+  }
+}
+function preview(c){
+  const s=initial(c);
+  while(!s.done&&!s.approval)advance(s,c);
+  return s;
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const fields=[['users','Concurrent users',2,400,1,''],['delay','Payment delay',0,4000,50,' ms'],['failure','Injected errors',0,20,.5,'%']];
+$('fields').innerHTML=fields.map(([id,label,min,max,step,unit])=>`
+<div class="field"><div class="row"><label for="${id}">${label}</label><output id="${id}Value" for="${id}"></output></div>
+<input type="range" id="${id}" min="${min}" max="${max}" step="${step}">
+<div class="row limits"><span>${min}${unit}</span><span>${max.toLocaleString()}${unit}</span></div></div>`).join('');
+$('presets').innerHTML=presets.map(([title,,,,,path],i)=>`<button data-index="${i}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>${title}</button>`).join('');
+let state,timer=null,displayed;
+const config=()=>({users:+$('users').value,delay:+$('delay').value,failure:+$('failure').value,outage:$('outage').checked,capacity:+$('capacity').value,mode:$('mode').value});
+const time=n=>String(n).padStart(2,'0')+':00';
+const fmt=(value,key)=>key==='errors'?value.toFixed(2)+'%':Math.round(value).toLocaleString('en-US')+({latency:' ms',cpu:'%'}[key]||'');
+function plot(){
+  const box=$('plot'),rows=displayed.history,key=$('metric').value,goal=targets[key];
+  const w=Math.max(260,box.clientWidth),left=w<450?44:57,right=w-14,base=176;
+  const top=Math.max((goal||1)*1.3,...rows.map(m=>m[key]*1.14));
+  const max=key==='cpu'?100:key==='replicas'?3:key==='errors'&&top>=100?100:Math.ceil(top/10**Math.floor(Math.log10(top)) * 2)*10**Math.floor(Math.log10(top))/2;
+  const x=i=>left+(right-left)*(i-1)/14,y=v=>base-158*v/max;
+  const points=rows.map((m,i)=>(key==='replicas'&&i?'H'+x(i+1)+'V'+y(m[key]):(i?'L':'M')+x(i+1)+' '+y(m[key]))).join(' ');
+  let svg=`<svg viewBox="0 0 ${w} 204" role="img" aria-label="Simulated ${$('metric').selectedOptions[0].text} by minute"><defs><linearGradient id="wash" x2="0%" y2="100%"><stop stop-color="#8b87ff" stop-opacity=".42"/><stop offset="1" stop-color="#8b87ff" stop-opacity=".02"/></linearGradient></defs><g fill="#b6c5de" font-size="11" font-family="system-ui">`;
+  const ticks=key==='replicas'?3:4;
+  for(let i=0;i<=ticks;i++){
+    const v=i*max/ticks;
+    svg+=`<path d="M${left} ${y(v)}H${right}" stroke="#2b3952"/><text x="${left-9}" y="${y(v)+4}" text-anchor="end">${+v.toFixed(2)}${['cpu','errors'].includes(key)?'%':''}</text>`;
+  }
+  for(let i=1;i<=15;i+=w<450?3:2)svg+=`<text x="${x(i)}" y="197" text-anchor="middle">${i}m</text>`;
+  if(goal)svg+=`<path d="M${left} ${y(goal)}H${right}" stroke="#ffc17d" stroke-dasharray="5 5" stroke-width="1.5"/>`;
+  for(const e of displayed.events.filter(e=>e.action))svg+=`<path d="M${x(e.minute)} 12V${base}" stroke="#72e6c4" stroke-dasharray="3 4"/><circle cx="${x(e.minute)}" cy="10" r="3" fill="#72e6c4"><title>${e.title}</title></circle>`;
+  svg+=`<path d="${points}V${base}H${left}Z" fill="url(#wash)"/><path d="${points}" stroke="#a5a1ff" stroke-width="3" stroke-linejoin="round" fill="none"/>`;
+  for(const m of rows)svg+=`<circle cx="${x(m.minute)}" cy="${y(m[key])}" r="3.6" stroke="#141e35" stroke-width="1.6" fill="#c4c1ff"/>`;
+  box.querySelector('svg')?.remove();box.insertAdjacentHTML('afterbegin',svg+'</g></svg>');
+  $('tooltip').hidden=true;
+  box.onpointermove=e=>{
+    const index=Math.round((e.clientX-box.getBoundingClientRect().left-left)*14/(right-left));
+    const m=rows[index],tip=$('tooltip');tip.hidden=!m;
+    if(m){tip.textContent=time(m.minute)+' · '+fmt(m[key],key);tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(m.minute)-60))+'px'}
+  };
+  box.onpointerleave=()=>$('tooltip').hidden=true;
+  $('series').textContent=(state.minute?'':'Projected ')+$('metric').selectedOptions[0].text;
+  $('goal').hidden=!goal;if(goal)$('goalText').textContent=fmt(goal,key)+' limit';
+}
+function render(){
+  const c=config(),ready=!state.minute;
+  fields.forEach(([id,,,,,unit])=>$(id+'Value').textContent=c[id]+unit);
+  $('delay').disabled=c.outage;
+
+  [...$('presets').children].forEach((button,i)=>{
+    const [,users,delay,failure,outage]=presets[i];
+    button.setAttribute('aria-pressed',users===c.users&&delay===c.delay&&failure===c.failure&&outage===c.outage);
+    button.disabled=!!timer||state.approval;
+  });
+  $('mode').disabled=$('capacity').disabled=!ready&&!state.done;
+  displayed=ready?preview(c):state;
+  const m=ready?displayed.history[2]:state.history.at(-1);
+  $('stats').setAttribute('aria-label',ready?'Projected minute 3':'Minute '+state.minute);
+  $('stats').innerHTML=[['latency','p95 latency','Target ≤ 800 ms'],['cpu','Checkout CPU','Limit 75%'],['errors','Error rate','Target ≤ 1%'],['replicas','Replicas','Maximum 3']].map(([key,title,hint])=>`<div class="stat"><span>${title}</span><b class="${m[key]>targets[key]?'bad':key==='errors'?'good':''}">${fmt(m[key],key)}</b><small>${hint}</small></div>`).join('');
+  $('clock').textContent=ready?'Preview · minute 3':time(state.minute)+' / 15:00 · '+(state.route==='standby'?'Standby':m.down?'Offline':'Primary');
+  $('chartTitle').textContent=ready?'Scenario preview':'Checkout performance';
+  $('run').textContent=timer?'Ⅱ  Pause':state.done?'↻  Run again':ready?'▶  Run simulation':'▶  Resume';
+  $('run').disabled=state.approval;
+  $('step').disabled=!!timer||state.done||state.approval;
+  $('approval').hidden=!state.approval;
+  const status=$('status');status.textContent=state.status;
+  status.dataset.state=['Escalated','Blocked','Approval needed','Unresolved'].includes(state.status)?'alert':['Healthy','Resolved'].includes(state.status)?'good':'neutral';
+  $('verification').innerHTML=Array.from({length:3},(_,i)=>`<i class="${i<state.passes?'pass':''}"></i>`).join('')+` ${state.passes}/3 healthy minutes · ${state.changes} changes`;
+  const events=ready?[{minute:3,title:'Expected response',detail:displayed.events.find(e=>e.minute>=3&&e.title!=='Test started'&&e.title!=='Alarm opened'&&e.title!=='Test complete')?.detail||'Checkout stays within objectives. No action needed.'}]:state.events.slice().reverse();
+  $('events').innerHTML=events.map(e=>`<li><time>${time(e.minute)}</time><div><strong>${e.title}</strong><p>${e.detail}</p></div></li>`).join('');
+  plot();
+}
+function pause(){clearInterval(timer);timer=null}
+function reset(){pause();state=initial(config());render()}
+function preset(i){
+  const [,users,delay,failure,outage]=presets[i];
+  $('users').value=users;$('delay').value=delay;$('failure').value=failure;$('outage').checked=outage;
+  $('capacity').value='1';reset();
+}
+function tick(){
+  advance(state,config());
+  if(state.approval||state.done)pause();
+  render();
+  if(state.approval)$('approve').focus();
+}
+function play(){
+  if(state.done)reset();
+  timer=setInterval(tick,1000/Number($('speed').value));render();
+}
+$('run').onclick=()=>{if(timer){pause();render()}else{play();if(innerWidth<761)$('stats').scrollIntoView({block:'center'})}};
+$('speed').onchange=()=>{if(timer){pause();play()}};
+$('step').onclick=tick;$('reset').onclick=reset;
+$('presets').onclick=e=>{const btn=e.target.closest('button');if(btn)preset(+btn.dataset.index)};
+$('metric').onchange=plot;
+function change(){
+  if(!state.minute||state.done){reset();return}
+  if(state.approval){state.approval=false;state.status='Paused';record(state,'Proposal withdrawn','Settings changed. Reassess on the next minute.')}
+  if(!config().outage&&state.route==='restored')state.route='primary';
+  render();
+}
+for(const id of ['users','delay','failure','outage','capacity','mode'])$(id).oninput=change;
+$('clear').onclick=()=>{$('users').value=5;$('delay').value=$('failure').value=0;$('outage').checked=false;change()};
+$('approve').onclick=()=>{decide(state,true);play()};
+$('reject').onclick=()=>{decide(state,false);render()};
+$('export').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({source:'FestiveOps browser simulation',preview:!state.minute,...displayed},null,2)],{type:'application/json'}));
+  a.download='festiveops-'+(state.minute?'run':'preview')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+window.addEventListener('resize',plot);
+preset(0);
+</script>
+</body></html>

@@ -10,19 +10,34 @@ from .binding import bind_decision as bind
 from .config import configure
 
 _SYSTEM = (
-    "You are an incident investigator. Return ONLY one JSON object matching either:\n"
-    '1) {"schema_version":1,"kind":"read","tool":"<allowed_read_tool>","evidence_ids":[...]}\n'
+    "You are an incident investigator for a checkout service. Return ONLY one JSON object matching either:\n"
+    '1) {"schema_version":1,"kind":"read","tool":"read_checkout","evidence_ids":[...],'
+    '"reasoning":"<why a measurement is needed>"}\n'
     '2) {"schema_version":1,"kind":"propose","target":"<target>","action":"<allowed_action>",'
-    '"desired":<int>,"generation":<int>,"evidence_ids":["<existing_obs_id>"],"reason":"<identifier>"}\n'
-    "For sale incidents use checkout/set_replicas (+1), payment/restore_payment_capacity (1), "
-    "or payment/switch_upstream (1), matching the supplied generation. "
-    "Cite only evidence_ids present in the context. Never invent IDs or return prose."
+    '"desired":<int>,"generation":<int>,"evidence_ids":["<existing_obs_id>"],'
+    '"reason":"<identifier>","reasoning":"<why this change is needed>"}\n'
+    "When observations are present and allowed_tools includes an action other than read_checkout, "
+    "propose that action instead of repeating a read. Use kind=read only when more measurement is needed. "
+    "Allowed sale actions: target=checkout action=set_replicas with desired = latest capacity + 1; "
+    "target=payment action=restore_payment_capacity with desired = 1; "
+    "target=payment action=switch_upstream with desired = 1. "
+    "Set generation to the latest observation's generation. "
+    "Cite only evidence_ids present in the context and include the latest observation id. "
+    "reason must be one identifier without spaces, such as high_latency. "
+    "reasoning must be one concise sentence with no newlines citing the observed value, capacity and dependency. "
+    "Capacity is a replica count, never a threshold for latency. Compare latency only to the 800 ms "
+    "checkout objective, and CPU utilization only to the 75 percent CPU threshold. For scaling, "
+    "explain why the measured CPU and dependency status support adding a replica. "
+    "Never invent IDs or return prose."
 )
 
 
 def _parse_decision(raw: str, allowed_tools: frozenset[str], known_ids: set[str]) -> ReadRequest | Proposal:
     """Validate strict JSON output as either a scoped ReadRequest or Proposal."""
     data = json.loads(raw)
+    if (not isinstance(data, dict) or not isinstance(data.get("reasoning"), str)
+            or not data["reasoning"].strip()):
+        raise ValueError("Decision reasoning is required")
     kind = data.get("kind")
     if kind == "read":
         req = ReadRequest.model_validate_json(raw)

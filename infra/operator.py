@@ -189,7 +189,10 @@ def operate(action, case, env):
     users = cfg.baseline_users
     if action == "inject":
         if case == "surge":
-            users = cfg.surge_users
+            users = int(env.get("LAB_SURGE_USERS", cfg.surge_users))
+            if not cfg.baseline_users < users <= cfg.surge_users:
+                raise ValueError("Surge must exceed baseline and stay within the deployed limit")
+            print("Synthetic surge users", users, flush=True)
         else:
             change = {"desiredCount": 0} if case == "payment-down" else {"taskDefinition": out["SlowTask"]}
             ecs.update_service(cluster=cluster, service=primary, **change)
