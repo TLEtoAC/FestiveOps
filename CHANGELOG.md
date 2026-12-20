@@ -87,3 +87,8 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 
 - Extended [DynamoIntake](src/festiveops/adapters/dynamo_intake.py) with `get_incident`, cursor-paginated `events_page`, conditional single-use `record_approval`, and `request_stop`.
 - Added IAM-authenticated API Gateway HTTP API v2 handler in [src/festiveops/api/handler.py](src/festiveops/api/handler.py) and tests in [tests/test_api.py](tests/test_api.py). Live AWS deployment of `FestiveOps-Intake` remains gated on Docker Desktop and expanded `CDKToolkit` stack permissions.
+
+## 2026-12-20 09:30 UTC · Step 4 · AWS telemetry observer and Strands DecisionProvider
+
+- Added [AwsSaleObserver](src/festiveops/adapters/aws_observer.py) implementing the core `Observer` port over CloudWatch metrics (p95 seconds→ms conversion, missing-sample rejection), ECS service state, and redacted CloudWatch log reads under [ADR 012](DECISIONS.md).
+- Added [StrandsDecisionProvider](src/festiveops/adapters/llm/provider.py) implementing `DecisionProvider` with strict `ReadRequest`/`Proposal` validation, evidence-ID scope checks, and monotonic deadlines, plus tests in [tests/test_aws_observer.py](tests/test_aws_observer.py) and [tests/test_llm_provider.py](tests/test_llm_provider.py).

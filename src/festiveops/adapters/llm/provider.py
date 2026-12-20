@@ -1,0 +1,84 @@
+"""Phase 5 | Live Strands DecisionProvider returning one validated ReadRequest or Proposal."""
+
+import asyncio
+import json
+import time
+
+from festiveops.core.contracts import DecisionContext, Proposal, ReadRequest
+
+from .binding import bind
+from .config import configure
+
+_SYSTEM = (
+    "You are an incident investigator. Return ONLY one JSON object matching either:\n"
+    '1) {"schema_version":1,"kind":"read","tool":"<allowed_read_tool>","evidence_ids":[...]}\n'
+    '2) {"schema_version":1,"kind":"propose","target":"<target>","action":"<allowed_action>",'
+    '"desired":<int>,"generation":<int>,"evidence_ids":["<existing_obs_id>"],"reason":"<identifier>"}\n'
+    "Cite only evidence_ids present in the context. Never invent IDs or return prose."
+)
+
+
+def _parse_decision(raw: str, allowed_tools: frozenset[str], known_ids: set[str]) -> ReadRequest | Proposal:
+    """Validate strict JSON output as either a scoped ReadRequest or Proposal."""
+    data = json.loads(raw)
+    kind = data.get("kind")
+    if kind == "read":
+        req = ReadRequest.model_validate_json(raw)
+        if req.tool not in allowed_tools or not set(req.evidence_ids) <= known_ids:
+            raise ValueError("ReadRequest out of scope")
+        return req
+    if kind == "propose":
+        prop = Proposal.model_validate_json(raw)
+        if prop.action not in allowed_tools or not prop.evidence_ids or not set(prop.evidence_ids) <= known_ids:
+            raise ValueError("Proposal out of scope")
+        return prop
+    raise ValueError("Decision must be read or propose")
+
+
+class StrandsDecisionProvider:
+    """Adapt a configured LLM endpoint via Strands to the core DecisionProvider port."""
+
+    def __init__(self, env: dict[str, str], bind_fn=bind):
+        """Validate provider configuration upfront without making network calls."""
+        self.settings = configure(env)
+        self._bind = bind_fn
+
+    def decide(
+        self,
+        context: DecisionContext,
+        allowed_tools: frozenset[str],
+        deadline: float,
+    ) -> ReadRequest | Proposal:
+        """Request one typed decision within the monotonic deadline."""
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Decision deadline already expired")
+        return asyncio.run(self._ask(context, allowed_tools, min(remaining, 15.0)))
+
+    async def _ask(
+        self,
+        context: DecisionContext,
+        allowed_tools: frozenset[str],
+        timeout_seconds: float,
+    ) -> ReadRequest | Proposal:
+        prompt = json.dumps({
+            "allowed_tools": sorted(allowed_tools),
+            "evidence_ids": list(context.evidence_ids),
+            "observations": [o.model_dump(mode="json") for o in context.observations],
+        })
+        messages = [{"role": "user", "content": [{"text": f"{_SYSTEM}\n\nContext:\n{prompt}"}]}]
+        chunks, stops = [], []
+        async with asyncio.timeout(timeout_seconds):
+            async with self._bind(self.settings) as model:
+                async for event in model.stream(messages):
+                    start = event.get("contentBlockStart", {}).get("start", {})
+                    delta = event.get("contentBlockDelta", {}).get("delta", {})
+                    if "toolUse" in start or "toolUse" in delta:
+                        raise ValueError("Unexpected tool call in structured decision turn")
+                    if "text" in delta:
+                        chunks.append(delta["text"])
+                    if "messageStop" in event:
+                        stops.append(event["messageStop"]["stopReason"])
+        if stops != ["end_turn"]:
+            raise ValueError("Incomplete decision response")
+        return _parse_decision("".join(chunks).strip(), allowed_tools, set(context.evidence_ids))

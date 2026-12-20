@@ -106,3 +106,13 @@ ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-aut
 **Alternatives considered.** A separate approvals table would require cross-table transactions on every stop or approval check.
 
 **Consequences.** Approvals are bound to `expected_version` and `approval_digest` and reject replays or post-stop approvals with `409`. Live AWS deployment requires expanding `CDKToolkit` beyond `FestiveOps-Sale/*` and starting Docker Desktop for `FestiveOps-Sale`.
+
+## ADR 012 · 2026-12-20 · Scoped AWS Observer and Strands DecisionProvider
+
+**Context.** `sale_investigate.py` only read static JSON exports, and `Runner` lacked live CloudWatch/ECS `Observer` and Strands `DecisionProvider` adapters.
+
+**Decision.** Implement `AwsSaleObserver` in `adapters/aws_observer.py` (strictly converting ALB `TargetResponseTime` p95 from seconds to integer ms, rejecting missing datapoints, and redacting ARNs/account IDs/keys in logs) and `StrandsDecisionProvider` in `adapters/llm/provider.py` (validating one typed `ReadRequest` or `Proposal` per turn against `DecisionContext.evidence_ids` and monotonic deadlines).
+
+**Alternatives considered.** Letting the model call CloudWatch/ECS SDKs directly would violate the read-only adapter boundary and bypass core budget/evidence checks.
+
+**Consequences.** `Runner` can now drive live LLM decisions over AWS telemetry schemas without changing `core/`. Live end-to-end execution still requires the isolated actuator and worker loop in Steps 5–6.
