@@ -92,3 +92,8 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 
 - Added [AwsSaleObserver](src/festiveops/adapters/aws_observer.py) implementing the core `Observer` port over CloudWatch metrics (p95 seconds→ms conversion, missing-sample rejection), ECS service state, and redacted CloudWatch log reads under [ADR 012](DECISIONS.md).
 - Added [StrandsDecisionProvider](src/festiveops/adapters/llm/provider.py) implementing `DecisionProvider` with strict `ReadRequest`/`Proposal` validation, evidence-ID scope checks, and monotonic deadlines, plus tests in [tests/test_aws_observer.py](tests/test_aws_observer.py) and [tests/test_llm_provider.py](tests/test_llm_provider.py).
+
+## 2026-12-20 10:00 UTC · Step 5 · Isolated AWS actuator and reconciliation
+
+- Added [AwsSaleActuator](src/festiveops/adapters/aws_actuator.py) and isolated Lambda entrypoint [actuator/handler.py](actuator/handler.py) supporting allowlisted `set_replicas`, `restore_payment_capacity`, and conditional `switch_upstream` with monotonic fencing tokens, idempotent DynamoDB receipts, and crash reconciliation under [ADR 013](DECISIONS.md).
+- Added unit tests in [tests/test_actuator.py](tests/test_actuator.py).
