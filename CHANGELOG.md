@@ -97,3 +97,8 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 
 - Added [AwsSaleActuator](src/festiveops/adapters/aws_actuator.py) and isolated Lambda entrypoint [actuator/handler.py](actuator/handler.py) supporting allowlisted `set_replicas`, `restore_payment_capacity`, and conditional `switch_upstream` with monotonic fencing tokens, idempotent DynamoDB receipts, and crash reconciliation under [ADR 013](DECISIONS.md).
 - Added unit tests in [tests/test_actuator.py](tests/test_actuator.py).
+
+## 2026-12-20 10:15 UTC · Step 6 · Closed-loop worker and deadline fix
+
+- Added [src/festiveops/worker.py](src/festiveops/worker.py) connecting `poll_once` (`SQS → DynamoIntake`) and `process_incident` (`Runner` + `StrandsDecisionProvider` + `AwsSaleObserver` + `AwsSaleActuator`) with `observe` / `dry_run` / `execute` mode guards and operator `stop` checks under [ADR 014](DECISIONS.md).
+- Added `monotonic_deadline` flag to [StrandsDecisionProvider](src/festiveops/adapters/llm/provider.py) so virtual `Runner` deadlines work cleanly without wall-clock `time.monotonic()` drift, plus end-to-end tests in [tests/test_worker.py](tests/test_worker.py).

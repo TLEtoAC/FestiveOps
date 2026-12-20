@@ -107,3 +107,7 @@ The CLI, viewer and policy preview read the same evidence independently. The das
 ## 20 December · Step 5 · Isolated Actuator & Reconciliation
 
 `actuator/handler.py` delegates fenced proposals to `AwsSaleActuator.execute_action(...)`, which checks `ACTION#<id>` receipts for idempotency, advances `LOCK#<target>` fencing tokens conditionally, validates ECS generation/bounds (or conditional routing generation), applies the bounded change once, and persists `ActionReceipt`. Ambiguous timeouts call `reconcile(...)` to inspect live AWS state before recording the outcome.
+
+## 20 December · Step 6 · Closed-Loop Worker
+
+`festiveops.worker.poll_once` consumes an SQS alarm into `DynamoIntake`, and `process_incident` drives `Runner.advance()` with `SqliteRunnerStore`, `AwsSaleObserver`, `StrandsDecisionProvider`, and `AwsSaleActuator` (or `_ObserveOnlyActuator` when `mode != "execute"`), rechecking `stopped_at` before each transition until `RESOLVED`, `ESCALATED`, or `STOPPED`.

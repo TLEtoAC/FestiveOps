@@ -73,3 +73,4 @@ Parallel Codex work covered the viewer and CDK intake, the report and DynamoDB a
 - `STEP3` extended `DynamoIntake` with incident reads, cursor-paginated events, single-use approvals, and stop control, and added `festiveops.api.handler` + `tests/test_api.py` (offline verified; live `FestiveOps-Intake` deployment awaits Docker Desktop and `CDKToolkit` stack scope).
 - `STEP4` added `AwsSaleObserver` (`adapters/aws_observer.py`) and `StrandsDecisionProvider` (`adapters/llm/provider.py`) with offline unit tests (`tests/test_aws_observer.py`, `tests/test_llm_provider.py`).
 - `STEP5` added `AwsSaleActuator` (`adapters/aws_actuator.py`), `actuator/handler.py`, and `tests/test_actuator.py` for fenced, idempotent execution and crash reconciliation.
+- `STEP6` added `festiveops.worker` (`src/festiveops/worker.py`) and end-to-end closed-loop tests (`tests/test_worker.py`). Live AWS deployment and trials remain for Step 7.
