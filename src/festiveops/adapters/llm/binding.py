@@ -86,6 +86,27 @@ class _Chat:
 
 
 @asynccontextmanager
+async def bind_decision(settings):
+    """Use JSON text turns independently of the smoke test's two-turn tool protocol."""
+    check_environment(settings.provider, os.environ)
+    async with openai.AsyncOpenAI(api_key=settings.key, base_url=settings.endpoint,
+                                  max_retries=0, http_client=openai.DefaultAsyncHttpxClient(
+                                      follow_redirects=False)) as api:
+        async def _request(**kwargs):
+            response = await api.chat.completions.create(**kwargs)
+            if response.model != settings.expected_model or len(response.choices) != 1:
+                raise ValueError("Model identity or choice count mismatch")
+            choice = response.choices[0]
+            if choice.finish_reason != "stop" or choice.message.tool_calls:
+                raise ValueError("Expected one complete text decision")
+            return response
+
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=_request)))
+        yield OpenAIModel(model_id=settings.model, client=client, stream=False,
+                          params={"max_completion_tokens": 512})
+
+
+@asynccontextmanager
 async def bind(settings):
     """Yield an isolated two-turn Strands model and close its HTTP client on exit."""
     check_environment(settings.provider, os.environ)

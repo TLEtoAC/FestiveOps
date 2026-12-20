@@ -88,6 +88,8 @@ def render():
                    _sub("${ContainerAssetsRepository.Arn}")),
             _allow("logs:CreateLogStream logs:PutLogEvents",
                    _sub("arn:aws:logs:ap-south-1:${AWS::AccountId}:log-group:FestiveOps-Sale-Logs*:*")),
+            _allow("dynamodb:GetItem",
+                   _sub("arn:aws:dynamodb:ap-south-1:${AWS::AccountId}:table/FestiveOps-Sale-Routing*")),
             _allow("dynamodb:GetItem dynamodb:PutItem",
                    _sub("arn:aws:dynamodb:ap-south-1:${AWS::AccountId}:table/FestiveOps-Sale-SyntheticOrders*")),
             _allow("cloudwatch:PutMetricData", Condition={"StringEquals": {

@@ -66,6 +66,7 @@ class Window:
     failed: int = 0
     probe: bool | None = None
     probe_ms: float | None = None
+    dependencies: dict | None = None
 
     def record(self, success: bool) -> None:
         """Count one returned customer attempt atomically on the single gevent thread."""
@@ -90,6 +91,10 @@ class Window:
         }
         if self.probe is not None:
             counts["ProbeSuccess"] = int(self.probe)
+        if self.dependencies:
+            for key in ("Primary", "Standby"):
+                if type(self.dependencies.get(key)) is bool:
+                    counts[key + "Healthy"] = int(self.dependencies[key])
         result = [
             {
                 "MetricName": name,

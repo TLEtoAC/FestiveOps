@@ -1,5 +1,6 @@
 """Phase 5 | Verify AWS observer unit conversion, missing-data rejection and log redaction."""
 
+from festiveops.adapters.aws_observer import generation
 from datetime import UTC, datetime
 
 import pytest
@@ -44,6 +45,9 @@ def test_aws_observer_converts_p95_and_reads_ecs():
     cw = _FakeCW([
         {"Id": "attempted", "Values": [240]},
         {"Id": "failed", "Values": [1]},
+        {"Id": "completed", "Values": [239]},
+        {"Id": "heartbeat", "Values": [1]},
+        {"Id": "probesuccess", "Values": [1]},
         {"Id": "p95", "Values": [0.812]},
         {"Id": "cpu", "Values": [78.5]},
     ])
@@ -65,7 +69,7 @@ def test_aws_observer_converts_p95_and_reads_ecs():
     )
     sample = obs.read("read_checkout", 60, "obs-1")
     assert (sample.id, sample.at, sample.value, sample.capacity, sample.generation, sample.unit) == (
-        "obs-1", 60, 812, 1, 1, "ms"
+        "obs-1", 60, 812, 1, generation(ecs.services[0]), "ms"
     )
     assert read_ecs_service(ecs, "sale-cluster", "checkout")["desired"] == 1
 

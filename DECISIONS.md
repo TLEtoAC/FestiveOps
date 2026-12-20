@@ -1,4 +1,7 @@
 <!-- Operator record | Phase 1 | Constraints inherited from the supplied plan -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> Use a scheduled single-concurrency worker and a separately serialized actuator. Keep observe deployments free of mutation roles. Reconcile persisted intents instead of replaying uncertain changes. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # Decisions
 
 ## ADR 001 · Phase 1 · 2026-12-18 · Provider identity

@@ -125,6 +125,9 @@ def synthesize(config: Lab, outdir: Path, owner: str, expires: str,
     table = db.Table(stack, "SyntheticOrders", billing_mode=db.BillingMode.PAY_PER_REQUEST,
                      partition_key=db.Attribute(name="orderId", type=db.AttributeType.STRING),
                      removal_policy=RemovalPolicy.DESTROY)
+    routing = db.Table(stack, "Routing", billing_mode=db.BillingMode.PAY_PER_REQUEST,
+        partition_key=db.Attribute(name="pk", type=db.AttributeType.STRING),
+        sort_key=db.Attribute(name="sk", type=db.AttributeType.STRING), removal_policy=RemovalPolicy.DESTROY)
     group = logs.LogGroup(stack, "Logs", retention=logs.RetentionDays.THREE_DAYS,
                           removal_policy=RemovalPolicy.DESTROY)
     images = {name: ecs.ContainerImage.from_asset(str(ROOT / "lab" / name),
@@ -162,10 +165,13 @@ def synthesize(config: Lab, outdir: Path, owner: str, expires: str,
     primary = _service("Primary", primary_task)
     standby = _service("Standby", _payment("Standby", 0))
     checkout_task = _task("Checkout", dict(APP_ROLE="checkout", SERVER_PORT=config.port,
+        ROUTING_TABLE=routing.table_name, STANDBY_URL=f"http://standby:{config.port}",
         PAYMENT_URL=f"http://primary:{config.port}", ORDERS_TABLE=table.table_name,
         PAYMENT_TIMEOUT_MS=config.payment_timeout_ms, CHECKOUT_WORK=config.checkout_work))
     checkout_task.add_to_task_role_policy(iam.PolicyStatement(
         actions=["dynamodb:GetItem", "dynamodb:PutItem"], resources=[table.table_arn]))
+    checkout_task.add_to_task_role_policy(iam.PolicyStatement(
+        actions=["dynamodb:GetItem"], resources=[routing.table_arn]))
     checkout = _service("Checkout", checkout_task, True)
     checkout.node.add_dependency(primary, standby)
     alb = elb.ApplicationLoadBalancer(stack, "Internal", vpc=vpc, internet_facing=False,
@@ -190,7 +196,7 @@ def synthesize(config: Lab, outdir: Path, owner: str, expires: str,
             comparison_operator=cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.MISSING)
         CfnOutput(stack, name+"AlarmName", value=alarm.alarm_name)
-    outputs = dict(ProfileDigest=digest(config), ClusterName=cluster.cluster_name, PrimaryService=primary.service_name,
+    outputs = dict(RoutingTable=routing.table_name, AlbDimension=alb.load_balancer_full_name, ProfileDigest=digest(config), ClusterName=cluster.cluster_name, PrimaryService=primary.service_name,
         StandbyService=standby.service_name, CheckoutService=checkout.service_name,
         NormalTask=primary_task.task_definition_arn, SlowTask=slow_task.task_definition_arn,
         DriverTaskArn=driver.task_definition_arn, DriverGroup=security["Driver"].security_group_id,

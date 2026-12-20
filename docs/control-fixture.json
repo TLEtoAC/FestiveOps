@@ -1,0 +1,18 @@
+{
+  "account": "123456789012",
+  "expires": 1900000000,
+  "mode": "observe",
+  "secret": "arn:aws:secretsmanager:ap-south-1:123456789012:secret:FestiveOps/model-abcdef",
+  "outputs": {
+    "PrimaryService": "FestiveOps-Sale-PrimaryService",
+    "StandbyService": "FestiveOps-Sale-StandbyService",
+    "CheckoutService": "FestiveOps-Sale-CheckoutService",
+    "RoutingTable": "FestiveOps-Sale-RoutingTable",
+    "ClusterName": "FestiveOps-Sale-ClusterName",
+    "AlbDimension": "FestiveOps-Sale-AlbDimension",
+    "Targets": "FestiveOps-Sale-Targets",
+    "ErrorsAlarmName": "FestiveOps-Sale-ErrorsAlarmName",
+    "CPUAlarmName": "FestiveOps-Sale-CPUAlarmName",
+    "LatencyAlarmName": "FestiveOps-Sale-LatencyAlarmName"
+  }
+}

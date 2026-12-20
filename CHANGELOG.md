@@ -1,4 +1,7 @@
 <!-- Operator record | Phase 1 | UTC preflight history and pending work -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> Aligned telemetry, added conditional payment routing, durable worker checkpoints, independent approval proof, operator commands and offline evaluation. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # Changelog
 
 ## 2026-12-18 07:08 UTC · Phase 1 · Codex preflight · No Astra session

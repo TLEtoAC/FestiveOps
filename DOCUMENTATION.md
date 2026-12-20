@@ -1,4 +1,7 @@
 <!-- Operator record | Phase 1 | Environment inventory and evidence index -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> The control assembly takes exact sale outputs and a secret ARN. The execution assembly is opt-in and must be removed separately from the sale environment. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # FestiveOps · implementation reference
 
 [Project handoff](README.md) · [Phase 3 status](docs/branches/phase-3.md)

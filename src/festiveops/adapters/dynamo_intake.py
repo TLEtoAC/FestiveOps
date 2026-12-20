@@ -208,12 +208,15 @@ class DynamoIntake:
         """Conditionally record a single-use operator approval or rejection."""
         if decision not in ("approve", "reject"):
             raise ValueError("decision must be approve or reject")
-        if not digest.strip() or not actor.strip() or expected_version < 1:
+        if not isinstance(digest, str) or not digest.strip() or not actor.strip() or expected_version < 1:
             raise ValueError("Invalid approval parameters")
         stamp = _stamp(decided_at)
         existing = self.get_incident(incident_id)
         if existing is None:
             raise KeyError(incident_id)
+        if "checkpoint" in existing and (existing.get("status") != "APPROVAL"
+                or json.loads(existing["checkpoint"])["expires"] <= decided_at.timestamp()):
+            raise ValueError("Approval expired or no longer pending")
         try:
             response = self.client.update_item(
                 TableName=self.table,

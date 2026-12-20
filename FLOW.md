@@ -1,4 +1,7 @@
 <!-- Operator record | Phase 1 | Observed preflight and pending gates -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> The scheduled path takes alarm deliveries through a conditional lease, observation, proposal, optional approval, durable intent, reconciliation and independent verification. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # FestiveOps flows
 
 ## Phase 1 · 2026-12-18

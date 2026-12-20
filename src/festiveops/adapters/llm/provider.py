@@ -6,7 +6,7 @@ import time
 
 from festiveops.core.contracts import DecisionContext, Proposal, ReadRequest
 
-from .binding import bind
+from .binding import bind_decision as bind
 from .config import configure
 
 _SYSTEM = (
@@ -14,6 +14,8 @@ _SYSTEM = (
     '1) {"schema_version":1,"kind":"read","tool":"<allowed_read_tool>","evidence_ids":[...]}\n'
     '2) {"schema_version":1,"kind":"propose","target":"<target>","action":"<allowed_action>",'
     '"desired":<int>,"generation":<int>,"evidence_ids":["<existing_obs_id>"],"reason":"<identifier>"}\n'
+    "For sale incidents use checkout/set_replicas (+1), payment/restore_payment_capacity (1), "
+    "or payment/switch_upstream (1), matching the supplied generation. "
     "Cite only evidence_ids present in the context. Never invent IDs or return prose."
 )
 
@@ -63,10 +65,13 @@ class StrandsDecisionProvider:
         timeout_seconds: float,
     ) -> ReadRequest | Proposal:
         prompt = json.dumps({
+            "previous_outcomes": list(context.history[-3:]),
             "allowed_tools": sorted(allowed_tools),
             "evidence_ids": list(context.evidence_ids),
             "observations": [o.model_dump(mode="json") for o in context.observations],
         })
+        if len(prompt.encode()) > 8192:
+            raise ValueError("Context limit")
         messages = [{"role": "user", "content": [{"text": f"{_SYSTEM}\n\nContext:\n{prompt}"}]}]
         chunks, stops = [], []
         async with asyncio.timeout(timeout_seconds):
@@ -78,6 +83,8 @@ class StrandsDecisionProvider:
                         raise ValueError("Unexpected tool call in structured decision turn")
                     if "text" in delta:
                         chunks.append(delta["text"])
+                        if sum(map(len, chunks)) > 4096:
+                            raise ValueError("Decision limit")
                     if "messageStop" in event:
                         stops.append(event["messageStop"]["stopReason"])
         if stops != ["end_turn"]:
