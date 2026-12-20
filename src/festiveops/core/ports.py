@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from .contracts import DecisionContext, ReadRequest, Proposal, Observation
+from .contracts import DecisionContext, Event, Observation, Proposal, ReadRequest, State
 
 
 class DecisionProvider(Protocol):
@@ -46,4 +46,22 @@ class Actuator(Protocol):
 
     def apply(self, proposal: Proposal) -> None:
         """Apply once after checking scope and generation or raise ValueError."""
+        ...
+
+
+class StateStore(Protocol):
+    """Version-checked checkpoint and timeline store for a single incident."""
+
+    @property
+    def state(self) -> "State":
+        """Return the latest persisted checkpoint."""
+        ...
+
+    @property
+    def events(self) -> "tuple[Event, ...]":
+        """Return the ordered audit timeline."""
+        ...
+
+    def commit(self, expected: int, state: "State", event: "Event") -> "State":
+        """Atomically persist the next checkpoint and audit event or raise ValueError."""
         ...

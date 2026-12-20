@@ -1,5 +1,6 @@
 """Core | Validate the replay decisions and objectives at the provider boundary."""
 
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, NonNegativeInt, PositiveInt
@@ -70,3 +71,29 @@ class DecisionContext(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     evidence_ids: tuple[Identifier, ...]
     observations: tuple[Observation, ...] = ()
+
+
+@dataclass(frozen=True)
+class State:
+    """One immutable checkpoint. Timestamps and deadlines use virtual seconds."""
+
+    deadline: int
+    version: int = 0
+    status: Literal["DECIDE", "VERIFY", "RESOLVED", "ESCALATED"] = "DECIDE"
+    turns: int = 0
+    reads: int = 0
+    changes: int = 0
+    passes: int = 0
+    observations: tuple[Observation, ...] = ()
+
+
+@dataclass(frozen=True)
+class Event:
+    """One audit entry attached to a checkpoint version."""
+
+    version: int
+    at: int
+    result: str
+    status: str
+    proposal: Proposal | None = None
+    observation: Observation | None = None

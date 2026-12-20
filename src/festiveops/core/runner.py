@@ -1,38 +1,11 @@
 """Core | Advance a single-owner replay through bounded, versioned transitions."""
 
 from dataclasses import dataclass, replace
-from typing import Literal
 
-from .contracts import DecisionContext, Objective, Observation, Proposal, ReadRequest
+from .contracts import DecisionContext, Event, Objective, Observation, Proposal, ReadRequest, State
 from .policy import evaluate
-from .ports import Actuator, Clock, DecisionProvider, Observer
+from .ports import Actuator, Clock, DecisionProvider, Observer, StateStore
 from .verification import streak
-
-
-@dataclass(frozen=True)
-class State:
-    """One immutable checkpoint. Timestamps and deadlines use virtual seconds."""
-
-    deadline: int
-    version: int = 0
-    status: Literal["DECIDE", "VERIFY", "RESOLVED", "ESCALATED"] = "DECIDE"
-    turns: int = 0
-    reads: int = 0
-    changes: int = 0
-    passes: int = 0
-    observations: tuple[Observation, ...] = ()
-
-
-@dataclass(frozen=True)
-class Event:
-    """One audit entry attached to a checkpoint version."""
-
-    version: int
-    at: int
-    result: str
-    status: str
-    proposal: Proposal | None = None
-    observation: Observation | None = None
 
 
 class MemoryStore:
@@ -59,7 +32,7 @@ class Runner:
     observer: Observer
     actuator: Actuator
     provider: DecisionProvider
-    store: MemoryStore
+    store: StateStore
 
     def advance(self) -> State:
         """Perform one bounded transition, committing failures without retrying changes.
