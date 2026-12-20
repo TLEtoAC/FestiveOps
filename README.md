@@ -1,17 +1,118 @@
 <!-- FestiveOps | Project guide | 20 December 2026 -->
 # FestiveOps
 
-**Can a gift shop still complete orders when its holiday sale goes wrong?**
+**Can customers still check out during a flash sale?** FestiveOps helps on-call engineers and platform teams reproduce checkout failures, investigate them with an LLM, and verify recovery with real purchase attempts. The AWS lab runs a synthetic Java shop. No real customers or payments are involved.
 
-FestiveOps is an incident investigation prototype for a synthetic checkout. It combines completed orders, failed requests, response times, service CPU, alarms and independent test purchases. It suggests a diagnosis and checks whether service recovered over fresh measurement windows.
+A fast response can hide a broken checkout. In one payment outage trial, all 1,200 purchases failed even though the worst minute had a p95 latency of only 9.3 ms. FestiveOps checks completed orders, failures and an independent test purchase alongside latency and CPU.
 
-A payment outage can look fast because failed requests return quickly. In one AWS trial, all 1,200 purchases failed while the worst full-minute p95 was 9.3 ms. In a separate slow-payment test, 795 orders succeeded while p95 exceeded 1.5 seconds.
+## Watch the live AWS demo · 2:49
+
+<a href="https://github.com/TLEtoAC/FestiveOps/raw/refs/heads/main/demo/FestiveOps-live.mp4"><img src="demo/live-preview.jpg" alt="Play the FestiveOps demo showing CloudWatch, Qwen on Groq and automatic ECS scaling" width="800"></a>
+
+**[Watch or download the MP4](demo/FestiveOps-live.mp4)** · [Inspect the 23 captured minutes and incident records](demo/FestiveOps-live.json) · [Open the offline simulator source](demo/simulator.html)
+
+The narrated video follows a five-user baseline and a 140-user surge in Mumbai. It includes English captions and chapters. Waiting periods between measurements are shortened. The dashboard, alarms, model calls and ECS changes were recorded during the test.
+
+## Results from the live demo
+
+On **20 December 2026**, checkout scaled from **one Fargate task to three**. During the last 12 complete minutes under sustained load, all **100,800 purchases succeeded**. Earlier in the same surge, 1,301 purchases failed. The full run matters when assessing the cost of recovery.
+
+| Test or interval (UTC) | Complete minutes | Attempts | Completed | Failed | Highest minute p95 | Peak minute CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Five-user baseline, 17:48–17:51 | 4 | 1,200 | 1,200 | 0 | 188 ms | 30.3% |
+| **140-user surge, 17:55–18:13** | **19** | **143,802** | **142,501** | **1,301** | **2,809 ms** | **100.0%** |
+| ↳ Initial load, 17:55–17:58 | 4 | 24,570 | 24,553 | 17 | 2,809 ms | 100.0% |
+| ↳ Transition, 17:59–18:01 | 3 | 18,432 | 17,148 | 1,284 | 2,338 ms | 68.0% |
+| ↳ Sustained recovery, 18:02–18:13 | 12 | 100,800 | 100,800 | 0 | 30 ms | 53.8% |
+
+The last three rows partition the surge. Each timestamp marks the start of a complete UTC minute. The driver excludes partial minutes. The table converts the exported p95 values from seconds to milliseconds and reports the highest minute percentile in each interval. These are measurements from one trial.
+
+### What happened during the surge
+
+1. **Detection.** The first complete surge minute recorded 5,190 attempts, a p95 of 2,809 ms and 99.9% CPU. The read-only Qwen diagnosis identified saturation. The checkout latency objective was 800 ms.
+2. **Action.** The AWS worker received a proposal to add a checkout replica. Qwen cited high CPU and a healthy payment dependency. Policy checks allowed the change from one to two tasks. A second alarm led to a change from two to three.
+3. **Verification.** At 17:59 UTC, 896 purchases failed in one minute. At 18:02–18:05, the four minutes shown in the video, 33,600 purchases succeeded with no failures. All three CloudWatch alarms eventually returned to OK.
+4. **Remaining issue.** Four of six incident records were resolved at export. One remained OPEN and another in VERIFY. The second scale-up used an earlier sample, so the trial does not establish whether a third task was needed. The next improvement is to group overlapping alarms by service and recheck the latest evidence before another action.
+
+The [earlier 155-user trial](docs/branches/aws-remediation-20261220.md) and the manual recovery experiments below are separate runs.
+
+## Architecture
+
+~~~mermaid
+flowchart TB
+  UI["Live dashboard · JavaScript"] --> API["Local Python server · boto3"]
+  API -->|Launch a bounded test| LOAD
+  API -->|Read metrics| CW
+  API -->|Read ECS task counts| SHOP
+  API -->|Read signed incident summaries| GW
+  API -->|Read-only diagnosis| QW["Qwen on Groq · external model API"]
+  subgraph Sale["AWS sale lab · ap-south-1"]
+    LOAD["Locust on Fargate"] --> ALB["Internal Application Load Balancer"]
+    ALB --> SHOP["Java checkout · ECS Fargate"]
+    SHOP --> PAY["Primary or standby payment service"]
+    SHOP --> ORDERS[("DynamoDB orders")]
+    LOAD -->|Purchase counts and probes| CW["CloudWatch metrics and alarms"]
+    ALB -->|p95 latency| CW
+    SHOP -->|CPU and memory| CW
+  end
+  subgraph Intake["AWS incident processing"]
+    CW --> EB["EventBridge"] --> QUEUE["SQS"]
+    QUEUE -->|Polled each minute| WORK["Investigator Lambda"]
+    GW["API Gateway"] --> OP["Operator Lambda"]
+    OP --> INCIDENTS[("DynamoDB incidents")]
+    WORK <--> INCIDENTS
+    WORK -->|Read evidence| CW
+    WORK -->|Strands Agents| QW
+    QW -->|Typed proposal| POLICY["Python policy checks"]
+    POLICY -->|Allowed action| ACT["Separate actuator Lambda"]
+    ACT -->|Update desired count| SHOP
+    ACT --> RECEIPTS[("DynamoDB action receipts")]
+  end
+~~~
+
+### How AWS and the model work together
+
+| Layer | Implementation | Responsibility |
+|---|---|---|
+| Provisioning | AWS CDK for Python, CloudFormation, IAM, EventBridge Scheduler | Create the disposable lab, separate deployment and runtime roles, and schedule sale stack expiry. |
+| Traffic and checkout | Locust, Java 21, Amazon ECS on Fargate, internal ALB | Run bounded synthetic purchases with idempotency keys against checkout and payment services. |
+| Observability | Amazon CloudWatch | Combine response latency, service utilization, completed and failed attempts, checkout probes and payment dependency health. |
+| Alarm intake | Amazon EventBridge, SQS, Lambda, DynamoDB | Buffer alarm transitions, track incident state, and retain evidence across scheduled worker invocations. |
+| Investigation | Strands Agents SDK, Groq, `qwen/qwen3.8-27b`, AWS Secrets Manager | Produce a scoped proposal with evidence references and a concise justification. The deployed worker retrieves its provider settings from Secrets Manager. |
+| Execution | Python policy, separate Lambda actuator, DynamoDB | Check the proposed target, capacity, service generation, expiry and approval requirements. Use action claims, a lease and a cooldown to limit duplicate changes. |
+| Operator access | API Gateway, SigV4, local Python server | Read incident status and model explanations. AWS credentials and provider keys stay out of browser JavaScript. |
+
+**Two different model paths.** The dashboard’s **Analyze last 4 minutes** button requests a read-only diagnosis. The server validates the cited minute against recent CloudWatch samples. The scheduled AWS worker separately evaluates alarm-driven proposals. The deployed mode determines whether it observes, performs a dry run, or executes an allowed change.
+
+**Recovery criteria.** The worker checks readiness and requires three consecutive qualifying one-minute samples. Each needs at least 100 attempts, a passing checkout probe, no more than 1% failures and p95 at or below 800 ms. Missing or stale evidence cannot establish recovery. Checkout scaling is bounded to three tasks. Switching payment traffic requires separate approval.
+
+**Source guide.** Follow the [dashboard server](infra/live.py), [sale infrastructure](infra/sale.py), [alarm intake](infra/intake.py), [worker and actuator](src/festiveops/runtime.py), [decision loop](src/festiveops/adapters/sale_loop.py) and [verification rules](src/festiveops/core/verification.py).
+
+## Choose a demo mode
+
+| Mode | Best for | Requirements |
+|---|---|---|
+| [Offline simulator](demo/simulator.html) | Adjust load, latency, error rates and capacity. Practice approving or rejecting failover. | Local browser only |
+| [AWS replays](demo/index.html) | Explore eight historical trials minute by minute. | Local browser only |
+| [Live dashboard](demo/live.html) | Launch tests, inspect CloudWatch and ECS, ask Qwen and export JSON. | Local operator server, deployed AWS lab and Groq settings for model calls |
 
 ## Try the incident simulator
 
 Download the repository and open [demo/simulator.html](demo/simulator.html) in your browser. No installation, server, API key or AWS account is needed. Choose **Traffic surge** and click **Run simulation**. Adjust load, payment delay and injected errors while it runs. Compare automatic remediation with a dry run or monitoring only. Choose **Slow payment** to approve or reject failover. Export JSON to inspect each simulated minute.
 
-The browser uses a simplified deterministic model. The [AWS replay viewer](demo/index.html) uses recorded measurements. In a separate [live AWS run](docs/branches/aws-remediation-20261220.md), the scheduled worker and Qwen through Groq triggered two checkout scale-ups. Service health recovered under sustained load, although some overlapping incidents remained unfinished.
+The browser uses a simplified deterministic model. It makes no AWS or model calls.
+
+## Run the live AWS dashboard
+
+For an operator session, follow [AWS setup](docs/aws-setup.md) and the [scoped intake deployment guide](docs/local-acceptance.md). Start the owned sale lab and optionally deploy intake in the intended mode. Keep the same exported `LAB_ACCOUNT`, `LAB_REGION`, `LAB_OWNER` and `LAB_CONFIRM` values used by the operator. Export the Groq settings from your trusted local environment, including `LLM_API_KEY`, `LLM_PROVIDER=compatible`, `LLM_MODEL=qwen/qwen3.8-27b` and `LLM_BASE_URL=https://api.groq.com/openai/v1/`.
+
+```sh
+.venv/bin/python -m infra.live
+```
+
+Open the local dashboard at `http://127.0.0.1:8194/`. Keep the server private on a trusted machine. It uses the operator’s AWS session and has no separate user authentication. The page refreshes every 15 seconds. CloudWatch may lag and the chart omits partial minutes. **Analyze last 4 minutes** sends four recent, consecutive samples to Groq for a read-only diagnosis. The separate AWS worker uses its Secrets Manager configuration. In execute mode, that worker can apply policy-approved actions without a dashboard click. Payment failover still needs the independent signed approval process.
+
+**Start AWS test** incurs charges after confirmation. The baseline runs for five minutes. Surge, slow payment and payment outage run for twenty minutes and need at least five additional minutes before expiry. Closing the page does not stop a task. Export the JSON evidence before teardown. Wait for the driver to stop and remove intake before resetting services or deleting the sale lab. After a fault or capacity change, reset before the next trial. Follow the cleanup instructions in the deployment guide. The dashboard does not deploy or delete stacks.
 
 ## Set it up locally
 
@@ -24,7 +125,7 @@ The parcel replay, recorded sale analysis and browser viewer need no AWS account
 - make
 - Java 21 and Maven for Java checkout tests and the full Phase 3 check
 
-From the repository root:
+Run these commands from the repository root.
 
 ~~~sh
 uv sync --locked
@@ -46,7 +147,7 @@ make sale-preview
 
 The report summarizes the CloudWatch exports. The replay imports redacted transitions into a local SQLite database under the ignored build directory. Repeating it does not create duplicate entries. The timeline command prints saved history. The policy preview evaluates a recorded one-to-two replica proposal. It has no AWS write path.
 
-To choose a local database path explicitly:
+Use the following commands to choose a local database path.
 
 ~~~sh
 .venv/bin/python -m festiveops.intake --db build/review.sqlite3 replay docs/branches/faults-20261219.json docs/branches/faults-20261220.json
@@ -59,7 +160,7 @@ Open [demo/index.html](demo/index.html) in a browser for the interactive replay 
 
 The opt-in Strands investigator reads four elapsed measurement windows, requests one bounded telemetry read, validates the diagnosis against measured values and requires an evidence citation. It cannot execute AWS actions. A live provider request can incur usage charges.
 
-Set one provider and its own credential in the shell. The example uses OpenAI:
+Set one provider and its own credential in the shell. This example uses OpenAI.
 
 ~~~sh
 export LLM_PROVIDER=openai
@@ -69,42 +170,6 @@ export OPENAI_API_KEY='your-key'
 ~~~
 
 For Gemini, use LLM_PROVIDER=gemini, set LLM_MODEL and GEMINI_API_KEY. For a compatible HTTPS endpoint, use LLM_PROVIDER=compatible, LLM_MODEL, LLM_BASE_URL and LLM_API_KEY. Never commit credentials. Offline tests use a fake model and contact no provider.
-
-## Architecture
-
-~~~mermaid
-flowchart TB
-  subgraph Core[Provider-neutral incident core]
-    C[Typed contracts] --> R[Bounded runner]
-    R --> P[Policy checks]
-    P --> V[Fresh-window verification]
-  end
-  subgraph Adapters[Replaceable adapters]
-    S[Parcel simulator]
-    L[Scripted replay]
-    SQL[SQLite intake]
-    DD[DynamoDB intake]
-    AI[Optional Strands investigator]
-  end
-  subgraph Lab[Isolated AWS sale lab]
-    U[Locust driver] --> ALB[Internal load balancer]
-    ALB --> CH[Java checkout]
-    CH --> PAY[Synthetic payment]
-    CH --> DDB[(Orders table)]
-    CW[CloudWatch] --> EXPORT[Redacted evidence]
-  end
-  S --> R
-  L --> R
-  EXPORT --> SQL
-  EXPORT --> AI
-  EXPORT --> P
-  CW -. Offline tested template .-> EB[EventBridge and SQS]
-  EB -. Client tests .-> DD
-~~~
-
-The Python core defines typed observations, proposals, policy decisions and verification. Provider and environment clients live in adapters. The parcel simulator demonstrates deterministic replay. The Java shop is a separate synthetic AWS workload. The AWS worker and actuator were deployed for a bounded trial and removed afterward.
-
-The AWS lab uses CDK and CloudFormation, ECS Fargate, an internal Application Load Balancer, CloudWatch, DynamoDB for synthetic orders and EventBridge Scheduler for expiry. A bounded Locust task generates purchases. Each request carries an idempotency key. Operators start and reset faults manually.
 
 ## Earlier AWS trials with manual recovery
 
@@ -160,8 +225,8 @@ The code is organized around replaceable provider and environment adapters. It i
 | lab/load | Bounded Locust driver and CloudWatch metrics |
 | environments | Parcel and sale configuration |
 | docs/branches | Dated architecture notes and AWS evidence |
-| demo | Browser viewer, builder and captioned video |
+| demo | Simulator, live dashboard, AWS replays, exported evidence and videos |
 
-More details: [Testing](TESTING.md) · [Architecture](FLOW.md) · [Decisions](DECISIONS.md) · [Module reference](DOCUMENTATION.md) · [Debugging notes](LEARN.md) · [Implementation review](docs/implementation-review.md) · [Task ledger](docs/tasks.md)
+Further reading · [Testing](TESTING.md) · [Architecture](FLOW.md) · [Decisions](DECISIONS.md) · [Module reference](DOCUMENTATION.md) · [Debugging notes](LEARN.md) · [Implementation review](docs/implementation-review.md) · [Task ledger](docs/tasks.md)
 
 Codex assisted with implementation, testing, AWS operations and documentation. The reports identify live observations separately from simulations and offline tests.

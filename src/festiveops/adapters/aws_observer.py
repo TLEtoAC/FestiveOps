@@ -65,13 +65,8 @@ def read_recent_logs(logs, log_group: str, start_ms: int, end_ms: int, limit: in
     return events
 
 
-def read_checkout_metrics(cloudwatch, namespace: str, alb_dimension: str, ecs_cluster: str,
-                          ecs_service: str, end_utc: datetime, window_seconds: int = 60, *, dependencies=False) -> dict:
-    """Query one complete UTC window of checkout metrics, converting p95 seconds to ms."""
-    if end_utc.utcoffset() is None or window_seconds < 60 or window_seconds % 60 != 0:
-        raise ValueError("Expected timezone-aware UTC end and whole-minute window")
-    end = end_utc.astimezone(UTC).replace(second=0, microsecond=0)
-    start = end - timedelta(seconds=window_seconds)
+def checkout_queries(namespace, alb_dimension, ecs_cluster, ecs_service, window_seconds=60, *, dependencies=False):
+    """Share CloudWatch query definitions between the observer and the operator dashboard."""
     dimension = [{"Name": "LabId", "Value": namespace.split("/")[-1]}]
     queries = [
         {"Id": "attempted", "MetricStat": {"Metric": {"Namespace": namespace, "MetricName": "Attempted", "Dimensions": dimension},
@@ -98,6 +93,18 @@ def read_checkout_metrics(cloudwatch, namespace: str, alb_dimension: str, ecs_cl
             "Dimensions": [{"Name": "ClusterName", "Value": ecs_cluster},
                            {"Name": "ServiceName", "Value": ecs_service}]},
             "Period": window_seconds, "Stat": "Maximum"}})
+    return queries
+
+
+def read_checkout_metrics(cloudwatch, namespace: str, alb_dimension: str, ecs_cluster: str,
+                          ecs_service: str, end_utc: datetime, window_seconds: int = 60, *, dependencies=False) -> dict:
+    """Query one complete UTC window of checkout metrics, converting p95 seconds to ms."""
+    if end_utc.utcoffset() is None or window_seconds < 60 or window_seconds % 60 != 0:
+        raise ValueError("Expected timezone-aware UTC end and whole-minute window")
+    end = end_utc.astimezone(UTC).replace(second=0, microsecond=0)
+    start = end - timedelta(seconds=window_seconds)
+    queries = checkout_queries(namespace, alb_dimension, ecs_cluster, ecs_service,
+                               window_seconds, dependencies=dependencies)
     response = cloudwatch.get_metric_data(MetricDataQueries=queries, StartTime=start, EndTime=end)
     for row in response.get("MetricDataResults", []):
         if row.get("StatusCode", "Complete") != "Complete" or row.get("Timestamps", [start]) != [start]:

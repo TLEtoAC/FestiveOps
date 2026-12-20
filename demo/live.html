@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live AWS · FestiveOps</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #192337;
+        --muted: #606d82;
+        --line: #dfe4eb;
+        --violet: #5446da;
+        --green: #08785e;
+        --red: #bd4226;
+        --mono: ui-monospace, Menlo, monospace;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        background: #f5f7fa;
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        accent-color: var(--violet);
+      }
+      button,
+      select,
+      a {
+        cursor: pointer;
+      }
+      button,
+      select {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 9px 13px;
+        font-weight: 550;
+        transition: background 0.15s;
+      }
+      button:hover:not(:disabled),
+      a:hover {
+        background: #f1f0ff;
+        color: #4538c9;
+      }
+      button:disabled {
+        opacity: 0.46;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #9188ff;
+        outline-offset: 3px;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--line);
+      }
+      .wrap {
+        width: min(1350px, 94%);
+        margin: auto;
+      }
+      .row,
+      nav,
+      .brand,
+      .actions,
+      .chip,
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .row {
+        justify-content: space-between;
+      }
+      nav {
+        height: 66px;
+        gap: 32px;
+      }
+      .brand {
+        font-size: 20px;
+        letter-spacing: -0.8px;
+        font-weight: 750;
+        margin-right: 12px;
+      }
+      nav a,
+      nav strong {
+        text-decoration: none;
+        color: var(--muted);
+        height: 100%;
+        display: flex;
+        align-items: center;
+        border-bottom: 2px solid transparent;
+        font-weight: 550;
+      }
+      nav strong {
+        color: var(--violet);
+        border-color: currentColor;
+      }
+      .chip {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--green);
+        background: #e7f7f1;
+        padding: 5px 10px;
+        border-radius: 24px;
+        gap: 7px;
+        white-space: nowrap;
+      }
+      .chip:before {
+        content: '';
+        height: 7px;
+        width: 7px;
+        background: currentColor;
+        border-radius: 50%;
+      }
+      nav .chip {
+        margin-left: auto;
+      }
+      main {
+        padding: 29px 0;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        letter-spacing: -1px;
+        font-size: 31px;
+      }
+      h2 {
+        font-size: 18px;
+        letter-spacing: -0.4px;
+      }
+      p,
+      small,
+      label {
+        color: var(--muted);
+      }
+      small {
+        font-size: 13px;
+      }
+      .grid,
+      .cards,
+      .stack {
+        display: grid;
+        gap: 16px;
+      }
+      .cards {
+        grid-template-columns: repeat(4, 1fr);
+        margin: 22px 0 16px;
+      }
+      .grid {
+        grid-template-columns: 0.86fr 1.8fr 1.23fr;
+        align-items: start;
+      }
+      section,
+      article {
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 15px;
+        padding: 21px;
+        box-shadow: 0 3px 5px #19233703;
+      }
+      article {
+        padding: 16px 21px;
+      }
+      article b {
+        display: block;
+        font-size: 30px;
+        letter-spacing: -1px;
+      }
+      section > * + * {
+        margin-top: 15px;
+      }
+      section button,
+      select,
+      input {
+        width: 100%;
+      }
+      .primary {
+        background: var(--violet);
+        color: white;
+        border-color: transparent;
+      }
+      #chart {
+        background: #14213b;
+        border: 0;
+        color: white;
+      }
+      #chart small {
+        color: #b8c6e1;
+      }
+      #plot {
+        width: 100%;
+        display: block;
+      }
+      #alarms span {
+        padding: 5px 9px;
+        background: #eaf8f4;
+        color: var(--green);
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      #alarms .bad,
+      .bad {
+        color: var(--red);
+        background: #fff0e9;
+      }
+      #alarms .unknown {
+        color: #656786;
+        background: #eef0f8;
+      }
+      #feed {
+        max-height: 280px;
+        overflow: auto;
+      }
+      .event {
+        overflow-wrap: anywhere;
+        border-left: 3px solid #796dfe;
+        padding-left: 13px;
+        margin-bottom: 18px;
+      }
+      .event p,
+      #answer {
+        line-height: 1.55;
+        color: #414d67;
+        margin-top: 6px;
+      }
+      .event small {
+        display: block;
+        margin-top: 5px;
+      }
+      .event b {
+        display: block;
+        margin-bottom: 4px;
+        color: #493dc6;
+      }
+      #job {
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+        overflow-wrap: anywhere;
+      }
+      #users {
+        margin: 12px 0 0;
+      }
+      #count {
+        color: var(--violet);
+        font-size: 18px;
+      }
+      #answer {
+        background: #f3f2ff;
+        border-radius: 9px;
+        padding: 12px;
+      }
+      #answer:empty,
+      [hidden] {
+        display: none;
+      }
+      #note {
+        margin-top: 14px;
+        color: var(--red);
+      }
+      #note:empty {
+        display: none;
+      }
+      dialog {
+        max-width: 420px;
+        width: 92%;
+        border: 0;
+        border-radius: 16px;
+        padding: 26px;
+        color: inherit;
+      }
+      dialog::backdrop {
+        background: #09142a77;
+      }
+      dialog p {
+        margin: 15px 0 20px;
+      }
+      @media (max-width: 950px) {
+        .grid,
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .stack:last-child {
+          grid-column: 1/-1;
+        }
+        nav {
+          gap: 12px;
+        }
+      }
+      @media (max-width: 680px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .row,
+        nav {
+          flex-wrap: wrap;
+        }
+        nav {
+          height: auto;
+          padding: 12px 0;
+        }
+        article {
+          padding: 12px;
+        }
+        article b {
+          font-size: 23px;
+        }
+        .cards {
+          gap: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <div class="brand">
+          <svg width="31" height="31" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="9" fill="#5548df" />
+            <path
+              d="M4 17h6l4-10 5 18 4-10h5"
+              fill="none"
+              stroke="white"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+          </svg>
+          FestiveOps
+        </div>
+        <strong>Live AWS</strong>
+        <a href="simulator.html">Simulator</a>
+        <a href="index.html">AWS replays</a>
+        <span class="chip" id="status">Connecting</span>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="row">
+        <div>
+          <h1>Checkout operations</h1>
+          <p>FestiveOps-Sale &nbsp; / &nbsp; ap-south-1 · Mumbai &nbsp; / &nbsp; Synthetic traffic</p>
+        </div>
+        <div class="actions">
+          <small id="sync"></small>
+          <button id="refresh">↻ &nbsp; Refresh</button>
+          <button id="save" disabled>↓ &nbsp; Export JSON</button>
+        </div>
+      </div>
+      <div class="cards">
+        <article>
+          <p>Checkout attempts</p>
+          <b id="attempts">—</b>
+          <small id="minute">CloudWatch · 1 min</small>
+        </article>
+        <article>
+          <p>Response time · p95</p>
+          <b id="latency">—</b>
+          <small>Objective ≤ 800 ms</small>
+        </article>
+        <article>
+          <p>Checkout CPU</p>
+          <b id="cpu">—</b>
+          <small>Threshold 75%</small>
+        </article>
+        <article>
+          <p>ECS tasks</p>
+          <b id="tasks">—</b>
+          <small>Running / desired</small>
+        </article>
+      </div>
+      <div class="grid">
+        <section>
+          <h2>Run a test</h2>
+          <select id="scenario" aria-label="Test scenario">
+            <option value="baseline">Healthy baseline</option>
+            <option value="surge">Traffic surge</option>
+            <option value="slow-payment">Slow payment</option>
+            <option value="payment-down">Payment outage</option>
+          </select>
+          <div>
+            <label class="row" for="users">
+              Concurrent users
+              <b id="count">5</b>
+            </label>
+            <input type="range" min="6" max="200" value="155" id="users" disabled />
+          </div>
+          <p id="detail"></p>
+          <button id="run" class="primary" disabled>Start AWS test</button>
+          <button
+            id="reset"
+            title="Remove the intake stack and wait for traffic to stop before resetting."
+            disabled
+          >
+            Reset lab services
+          </button>
+          <p id="job" role="status">Checking ECS…</p>
+          <small>Uses billable AWS resources. The deployed worker may change capacity automatically.</small>
+        </section>
+        <div class="stack">
+          <section id="chart">
+            <div class="row">
+              <h2>Checkout latency</h2>
+              <small>p95 · milliseconds</small>
+            </div>
+            <svg
+              id="plot"
+              viewBox="0 0 540 218"
+              role="img"
+              aria-label="CloudWatch latency by UTC minute"
+            ></svg>
+            <div class="row">
+              <small id="errors">Waiting for traffic</small>
+              <small id="probe"></small>
+            </div>
+          </section>
+          <section>
+            <div class="row">
+              <h2>CloudWatch alarms</h2>
+              <small>Current state</small>
+            </div>
+            <div class="actions" id="alarms"></div>
+          </section>
+        </div>
+        <div class="stack">
+          <section>
+            <div class="row">
+              <h2>Ask Qwen</h2>
+              <span class="chip">Read only</span>
+            </div>
+            <p>Groq · qwen/qwen3.8-27b</p>
+            <button class="primary" id="ask" disabled>Analyze last 4 minutes</button>
+            <div id="answer" role="status"></div>
+            <small id="hint">Needs four fresh minutes with at least 100 attempts each.</small>
+          </section>
+          <section>
+            <div class="row">
+              <h2>Incident history</h2>
+              <small>UTC</small>
+            </div>
+            <div id="feed"></div>
+          </section>
+        </div>
+      </div>
+      <p id="note" role="alert"></p>
+    </main>
+    <dialog id="confirm">
+      <h2 id="title"></h2>
+      <p id="message"></p>
+      <div class="row">
+        <button id="cancel">Cancel</button>
+        <button id="accept" class="primary">Confirm on AWS</button>
+      </div>
+    </dialog>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        time = (t) => new Date(t).toISOString().slice(11, 16),
+        ms = (r) => Math.round(r.p95 * 1000);
+      let data,
+        reading = false,
+        asking = false,
+        sending = false,
+        finding = null;
+      const details = {
+        baseline: '5 minutes of normal traffic.',
+        surge: '20 minutes of sustained checkout traffic.',
+        'slow-payment': '20 minutes of traffic with 1.5 s payment delay. Reset afterward.',
+        'payment-down': '20 minutes of traffic with primary payment scaled to zero. Reset afterward.',
+      };
+      function settings() {
+        const key = $('scenario').value;
+        $('users').disabled = key !== 'surge';
+        $('count').textContent = key === 'surge' ? $('users').value : 5;
+        $('detail').textContent = details[key];
+      }
+      $('scenario').onchange = $('users').oninput = settings;
+      settings();
+      async function api(body) {
+        const res = await fetch(body ? '/api/run' : '/api/state', {
+          headers: { 'X-Lab': '1', 'Content-Type': 'application/json' },
+          method: body ? 'POST' : 'GET',
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw Error();
+        return res.json();
+      }
+      function plot(rows) {
+        const max = Math.max(1200, Math.ceil(Math.max(...rows.map(ms)) / 500) * 500);
+        const y = (n) => 180 - (n * 165) / max,
+          start = Date.parse(rows[0]?.utc),
+          span = Math.max(4, (Date.parse(rows.at(-1)?.utc) - start) / 60000);
+        const x = (r) => 48 + (472 * (Date.parse(r.utc) - start)) / 60000 / span;
+        let svg = [0, 800, max]
+          .map(
+            (n) =>
+              `<path d="M48 ${y(n)}H520" stroke="${n === 800 ? '#ffb365' : '#3c4864'}" stroke-dasharray="5 4"/><text x="0" y="${y(n) + 5}" fill="${n === 800 ? '#ffb365' : '#cad5ee'}">${n}</text>`,
+          )
+          .join('');
+        if (!rows.length)
+          svg +=
+            '<text x="270" y="127" text-anchor="middle" fill="#cad5ee">Waiting for a complete CloudWatch minute</text>';
+        rows.forEach((r, i) => {
+          const prev = rows[i - 1];
+          if (prev && Date.parse(r.utc) - Date.parse(prev.utc) === 60000)
+            svg += `<path d="M${x(prev)} ${y(ms(prev))}L${x(r)} ${y(ms(r))}" stroke="#9f9aff" stroke-width="3"/>`;
+          svg += `<circle cx="${x(r)}" cy="${y(ms(r))}" r="4.5" fill="${ms(r) > 800 ? '#ffb365' : '#4be4bf'}"><title>${time(r.utc)} · ${ms(r)} ms</title></circle>`;
+          if (i % Math.ceil(span / 6) === 0)
+            svg += `<text fill="#cad5ee" x="${x(r)}" y="208" text-anchor="middle">${time(r.utc)}</text>`;
+        });
+        $('plot').innerHTML = svg;
+      }
+      function node(type, text, css = '') {
+        const n = document.createElement(type);
+        n.textContent = text;
+        n.className = css;
+        return n;
+      }
+      function render() {
+        const rows = data?.rows || [],
+          r = rows.at(-1),
+          ready =
+            rows.length >= 4 &&
+            rows.slice(-4).every((v) => v.attempted >= 100) &&
+            Date.parse(r.utc) - Date.parse(rows.at(-4).utc) === 180000 &&
+            Date.now() - Date.parse(r.utc) < 240000;
+        $('status').textContent = data ? 'AWS connected' : 'AWS unavailable';
+        $('status').classList.toggle('bad', !data);
+        $('attempts').textContent = r ? r.attempted.toLocaleString('en-US') : '—';
+        $('minute').textContent = r
+          ? time(r.utc) + ' UTC · ' + (Date.now() - Date.parse(r.utc) >= 240000 ? 'Earlier sample' : '1 min')
+          : 'CloudWatch · 1 min';
+        $('latency').textContent = r ? ms(r) + ' ms' : '—';
+        $('cpu').textContent = r ? r.cpu.toFixed(1) + '%' : '—';
+        $('tasks').textContent = data ? data.running + ' / ' + data.desired : '—';
+        $('errors').textContent = r
+          ? r.failed + ' failed · ' + r.completed + ' completed'
+          : 'Waiting for traffic';
+        $('probe').textContent = r ? 'Checkout probe · ' + (r.probesuccess ? 'Passed' : 'Failed') : '';
+        plot(rows);
+        $('alarms').replaceChildren(
+          ...Object.entries(data?.alarms || {}).map(([k, v]) =>
+            node(
+              'span',
+              k + ' · ' + (v === 'INSUFFICIENT_DATA' ? 'Pending' : v),
+              v === 'OK' ? '' : v === 'ALARM' ? 'bad' : 'unknown',
+            ),
+          ),
+        );
+        $('job').textContent = data
+          ? data.active && data.job === 'Ready'
+            ? 'Driver active'
+            : data.job
+          : 'Check the local server and sale stack.';
+        $('save').disabled = !data;
+        $('run').disabled = sending || !data || data.active;
+        $('reset').disabled = $('run').disabled || !data?.resetAllowed;
+        $('ask').disabled = !ready || asking;
+        $('hint').hidden = ready;
+        const feed = $('feed'),
+          offset = feed.scrollTop;
+        feed.replaceChildren();
+        if (!data?.events?.length)
+          feed.append(node('p', data?.events ? 'No incidents reported.' : 'Intake unavailable.'));
+        for (const e of data?.events || []) {
+          const box = node('div', '', 'event');
+          box.append(
+            node('b', time(e.start) + ' · ' + e.status),
+            node('small', [e.mode, e.model, e.reason?.replaceAll('_', ' ')].filter(Boolean).join(' · ')),
+          );
+          if (e.action)
+            box.append(
+              node('p', 'Proposal · ' + e.action.replaceAll('_', ' ') + ' → ' + e.desired),
+              node('p', e.explanation),
+            );
+          box.append(
+            node(
+              'small',
+              (e.changes || 0) +
+                (e.changes === 1 ? ' change' : ' changes') +
+                ' · ' +
+                (e.passes || 0) +
+                '/3 healthy minutes',
+            ),
+          );
+          feed.append(box);
+        }
+        feed.scrollTop = offset;
+      }
+      async function refresh() {
+        if (reading) return;
+        reading = true;
+        try {
+          data = await api();
+          $('sync').textContent = 'Checked ' + new Date().toISOString().slice(11, 19) + ' UTC';
+        } catch {
+          data = null;
+          $('sync').textContent = 'Disconnected';
+        } finally {
+          reading = false;
+          render();
+        }
+      }
+      $('refresh').onclick = refresh;
+      $('ask').onclick = async () => {
+        asking = true;
+        render();
+        $('answer').textContent = 'Reading CloudWatch and contacting Groq…';
+        finding = null;
+        try {
+          finding = await api({ action: 'diagnose' });
+          const r = finding.row;
+          $('answer').textContent =
+            finding.diagnosis.replaceAll('_', ' ').toUpperCase() +
+            ' · ' +
+            time(r.utc) +
+            ' UTC — ' +
+            ms(r) +
+            ' ms p95, ' +
+            r.cpu.toFixed(1) +
+            '% CPU, ' +
+            r.failed +
+            ' failed out of ' +
+            r.attempted +
+            '.';
+        } catch {
+          $('answer').textContent = 'No validated diagnosis. Check fresh samples and Groq configuration.';
+        } finally {
+          asking = false;
+          render();
+        }
+      };
+      function confirmRun(action) {
+        const body = { action, users: Number($('count').textContent) };
+        $('title').textContent =
+          action === 'demo-reset'
+            ? 'Reset AWS services?'
+            : $('scenario').selectedOptions[0].text + ' · ' + body.users + ' users';
+        $('message').textContent =
+          (details[action] || 'Restore the normal route and one task per service.') +
+          ' This changes the live AWS lab and can incur charges.';
+        $('confirm').showModal();
+        $('accept').onclick = async () => {
+          $('confirm').close();
+          sending = true;
+          render();
+          $('note').textContent = '';
+          try {
+            await api(body);
+            finding = null;
+            $('answer').textContent = '';
+            await refresh();
+          } catch {
+            $('note').textContent = 'Request failed. Check ECS before retrying.';
+          } finally {
+            sending = false;
+            render();
+          }
+        };
+      }
+      $('cancel').onclick = () => $('confirm').close();
+      $('run').onclick = () => confirmRun($('scenario').value);
+      $('reset').onclick = () => confirmRun('demo-reset');
+      $('save').onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify({ source: 'AWS ap-south-1', ...data, finding }, null, 2)], {
+            type: 'application/json',
+          }),
+        );
+        a.download = 'festiveops-live.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+      if (location.origin === 'http://127.0.0.1:8194') {
+        refresh();
+        setInterval(refresh, 15000);
+      } else {
+        render();
+        $('note').textContent =
+          'Start .venv/bin/python -m infra.live with your lab settings and open http://127.0.0.1:8194/ to connect.';
+      }
+    </script>
+  </body>
+</html>
