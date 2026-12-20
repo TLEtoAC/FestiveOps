@@ -1,0 +1,9 @@
+date_utc,trial,start_utc,attempts,completed,failed,peak_minute_p95_ms,peak_minute_cpu_pct,alarm_transitions,recovery_start_utc,recovery_orders,recovery_peak_p95_ms,healthy_recovery_minutes
+2026-12-19,40-user surge,15:59,9600,9600,0,192.07,30.18,none,16:07,1200,9.73,4
+2026-12-19,Payment outage,16:13,1200,0,1200,9.29,4.06,Errors,16:20,1200,12.44,4
+2026-12-19,40-user surge,16:26,9600,9600,0,68.25,16.06,none,16:32,1200,9.82,4
+2026-12-19,Payment outage,16:38,1200,0,1200,8.41,3.43,Errors,16:45,1200,11.34,4
+2026-12-19,Slow payment,17:06,795,795,0,1523.69,2.4,Latency,17:15,1200,12.17,4
+2026-12-19,Slow payment,17:25,795,795,0,1517.66,2.46,Latency,17:34,1200,13.84,4
+2026-12-20,200-user surge,03:52,46789,46772,17,1397.58,95.29,CPU|Latency|Errors,03:58,1200,10.31,4
+2026-12-20,200-user surge,04:04,46244,46244,0,605.97,68.42,none,04:10,1200,10.01,4

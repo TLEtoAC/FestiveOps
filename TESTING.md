@@ -115,7 +115,7 @@ cfn-guard validate --rules infra/cleanup.guard --data infra/cleanup.yaml --outpu
 
 Expect four bootstrap rules and three cleanup rules to pass. These checks exercise project-specific constraints. No live AWS call is made. The offline sale template contains an ExpiryUTC parameter. Use the operator to generate the live account-bound template with resolved zones and the actual expiry.
 
-## Phase 3 · Paid AWS verification pending
+## Phase 3 · Live verification procedure
 
 **Live run started on 19 December 2026.** See the [run record](docs/branches/phase-3.md) before repeating any steps. Do not execute the following steps as part of documentation verification. The two setup stacks already exist in the original sandbox. Before resuming, confirm CloudWatch telemetry access and a way to export evidence. The operator policy alone does not grant those reads.
 
@@ -157,3 +157,18 @@ The optional investigator sends four numeric samples and generated evidence refe
 ```
 
 **Offline scope.** Phase 4 tests synthesize a separate AWS intake stack and exercise the DynamoDB client with a test double. They cover 100 concurrent deliveries, restart after commit and before acknowledgement, stale events and missing telemetry. No live queue, DynamoDB worker, operator API or autonomous actuator was deployed. The calculator verifies three healthy full minutes from measurements. A queue transition to OK alone does not establish recovery.
+
+## 20 December · Phase 3–8 evidence review
+
+A fresh local replay of the two recorded files produced 29 transitions, comprising eight ALARM, 14 OK and seven INSUFFICIENT_DATA entries. The following check compares the full timeline before and after reimport. Those counts include startup and idle transitions outside the eight trial intervals.
+
+```sh
+mkdir -p build
+review_dir=$(mktemp -d build/review.XXXXXX)
+for pass in 1 2; do
+  .venv/bin/python -m festiveops.intake --db "$review_dir/events.db" replay docs/branches/faults-20261219.json docs/branches/faults-20261220.json > "$review_dir/$pass.json"
+done
+cmp "$review_dir/1.json" "$review_dir/2.json"
+```
+
+See the [trial CSV](docs/branches/trial-results.csv) for per-run outcomes and the [review](docs/implementation-review.md) for work that still needs live acceptance.

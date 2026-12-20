@@ -66,3 +66,9 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 - Changed the Phase 3 surge profile to 200 users. [One trial breached the limits](docs/branches/phase-3.md) and one stayed healthy. Both recovery checks passed.
 - Fixed the Mumbai CloudFormation execution policy for task deregistration. Left the operator's role-passing scope unchanged.
 - Added [the offline review](demo/index.html), durable local intake, AWS queue and DynamoDB adapters, a read-only optional investigator, a policy preview and [reproduction commands](TESTING.md).
+
+## 2026-12-20 04:45 UTC · Phase 3 evidence and Phases 4–8 scope review
+
+- Reconciled the two monitoring commits with the original plan. Added the [phase review](docs/implementation-review.md) and [eight-trial CSV](docs/branches/trial-results.csv).
+- Replayed both exports twice in a fresh SQLite database. The second pass preserved all 29 timeline records with no new entries. The 03:52 policy preview proposed two replicas for review and held the four-replica request.
+- Updated the [task ledger](docs/tasks.md) to supersede the pause entry. This review changed documentation and exported evidence only. Codex performed the review without a live model decision, AWS changes or session failover.

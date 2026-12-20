@@ -1,9 +1,11 @@
 <!-- Integrator | Phase 3 | Project handoff and evidence index -->
 # FestiveOps
 
-FestiveOps investigates service incidents and tests whether a proposed fix actually restores customer experience. It starts with a small question. If checkout gets slow during a sale, should the operator add checkout capacity, restore a failed payment service, or investigate a slow dependency? The same latency alarm can appear in all three cases.
+FestiveOps investigates service incidents and tests whether a proposed fix actually restores customer experience. It starts with a small question. If checkout gets slow during a sale, should the operator add checkout capacity, restore a failed payment service, or investigate a slow dependency? A complete payment outage can even look fast when errors return immediately.
 
 **20 December · Winter Hacks.** For a gift shop facing its Christmas shipping cutoff, a fast response can still mean a failed purchase. In one measured outage, all 1,200 purchases failed even though the worst full-minute p95 was below 10 ms.
+
+[Implementation review and deferred work](docs/implementation-review.md) · [All eight trial results (CSV)](docs/branches/trial-results.csv)
 
 [Watch the 108-second captioned demo](demo/FestiveOps-demo.mp4)
 
@@ -13,7 +15,7 @@ FestiveOps investigates service incidents and tests whether a proposed fix actua
 |---|---|---|
 | [Phase 1 · Foundation](docs/branches/phase-1.md) | Local package, provider contract tests and storage templates. Integrated in `8428675`. | Live model exchange deferred after two timeouts. |
 | [Phase 2 · Incident replay](docs/branches/phase-2.md) | Both deterministic cases passed. Integrated in `f13ab35`. | In-memory state lasts for one process. |
-| [Phase 3 · Sale lab](docs/branches/phase-3.md) | Workload and controls in `e0c6aab`, preflight in `a229fd2`, subsequent cloud setup and tests on `phase-3/sale-lab`. | **Baseline passed** with 1,200 completed checkouts in four full minutes. Eight trials and eight recovery checks completed. One of two 200-user runs triggered all three alarms. |
+| [Phase 3 · Sale lab](docs/branches/phase-3.md) | Workload and controls in `e0c6aab`, preflight in `a229fd2`, live results in `1d9f591` and `1bafdab`. The second deployment was deleted successfully. | **Baseline passed** with 1,200 completed checkouts in four full minutes. Eight trials and eight recovery checks completed. One of two 200-user runs triggered all three alarms. |
 | Phase 4 · Intake | Local persistent replay and concurrent duplicate tests. EventBridge, SQS and DynamoDB code tested offline. | Live queue, worker restart, API and lease validation. |
 | Phases 5–7 · Decisions | Rule-based diagnosis, mock-tested Strands investigator, policy preview and measured recovery checks. | Live model investigation, approvals, isolated execution and sustained-load recovery. |
 | Phase 8 · Evaluation | [Replay](demo/index.html) and [operator checks](TESTING.md). | End-to-end comparison of automated response and baselines. |

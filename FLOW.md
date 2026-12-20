@@ -76,3 +76,22 @@ A restarted operator must inspect live state. A repeated deployment refuses an e
 ## Phase 3 evidence into durable intake
 
 CloudWatch exports → normalized alarm transitions → local SQLite receipts and work items → measurement-based suggestions → fresh-window verification. A repeated delivery after a lost acknowledgement leaves one work item. A later ALARM starts another occurrence. An OK message prompts verification. Idle telemetry is insufficient evidence. The AWS variant routes exact alarm ARNs through EventBridge and SQS into DynamoDB. It has offline test coverage only. There is no connection from this observer to a live actuator.
+
+## 20 December · Phase 3 evidence and Phases 4–7 execution boundaries
+
+```mermaid
+flowchart TD
+  A[Live synthetic checkout traffic] --> B[CloudWatch metrics and alarm history]
+  B --> C[Redacted daily exports]
+  C --> D[Local SQLite replay]
+  D --> E[Transition timeline and fresh measurement checks]
+  C --> F[Rule-based assessment]
+  F --> G[Offline viewer with trial labels]
+  C --> H[Checkout policy preview]
+  H --> I[Review or hold · no dispatch]
+  C -. Optional provider call tested with fakes .-> J[Validated citation or escalation]
+  B -. Separate stack tested offline .-> K[EventBridge and SQS]
+  K -. One-message consumer .-> L[DynamoDB receipt and work index]
+```
+
+The CLI, viewer and policy preview read the same evidence independently. The dashboard does not subscribe to SQS. The live operator ended the surge or restored the payment service. Phase 8 packages the measurements for comparison.

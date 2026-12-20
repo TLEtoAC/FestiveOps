@@ -50,3 +50,18 @@ Base f13ab35. Scope §5 Phase 3, §4.4 and §10. No credentials, Git changes, de
 | LIVE3 | Workload, baseline, faults, recovery and teardown | Paused. No active workload observed. |
 
 Codex coordinated the work. The separate execution-role and task-boundary reviews completed. No model session failover was used. The handoff updates the five knowledge files and preserves the original implementation plan.
+
+## 20 December 2026 · Phase 3 through Phase 8 review
+
+This entry supersedes the 19 December pause above. The [implementation review](implementation-review.md) maps each item to evidence.
+
+| Task | Result | Next acceptance check |
+|---|---|---|
+| LIVE3 | Eight live trials and eight healthy follow-up baselines. Second deployment deleted all 57 resources. | Repeat saturation twice under comparable conditions. Observe scheduled deletion separately. |
+| INTAKE4 | Local persistence and replay passed. AWS infrastructure and client tested offline. | Test queue redelivery and restart with live DynamoDB. |
+| DIAG5 | Offline diagnosis and simulated provider exchange passed. | Verify one scoped live read and citation. |
+| POLICY6 | Preview only. Two replicas proposed, four rejected. | Add approval, isolated execution and crash reconciliation. |
+| VERIFY7 | Full-minute recovery checks passed after operator resets. | Hold demand steady through a real bounded intervention. |
+| DEMO8 | Video, viewer, write-up and CSV available. | Comparative evaluation, signed-out checks and submission remain open. |
+
+Parallel Codex work covered the viewer and CDK intake, the report and DynamoDB adapter, SQLite persistence and the optional investigator. The primary session integrated them, ran the AWS experiments and checked shutdown. The AWS control-plane stack was not deployed.

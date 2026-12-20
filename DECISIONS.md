@@ -76,3 +76,13 @@ Phase 3 review · 2026-12-18. ADR 005 remains in force. The USD 20 ceiling cover
 ## 008 · Phase 3 · Restore teardown before a second run
 
 ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerservice.html) without resource-level scoping. Yesterday the family-specific grant left five revisions behind and blocked dependent deletion. With explicit approval the CDK execution role now grants that one action on all task definitions in Mumbai. Service updates and cluster deletion keep their existing resource restrictions. This broadens deregistration for every stack using that execution role. The CloudFormation update and full manual teardown succeeded.
+
+## ADR 009 · 2026-12-20 · Phase 3 evidence and Phases 4–8 scope
+
+**Context.** The demo needed reproducible results while provider credentials, live intake and unattended actuation remained unverified.
+
+**Decision.** Use exported CloudWatch samples, SQLite replay and a rule-based assessment for the demo. Keep the Strands investigator opt-in. Treat the checkout proposal as a dry run. Label the operator reset and the separate baseline explicitly.
+
+**Alternatives considered.** A continuously deployed worker would demonstrate real delivery but adds operating cost and needs reliable restart handling. Automatic scaling would need fresh authorization, receipt tracking and a way to recover from an ambiguous result.
+
+**Consequences.** Reviewers can replay the measured outcomes without credentials. The evidence cannot establish live AI diagnosis, automatic repairs or a performance advantage. See the [scope comparison](docs/implementation-review.md) for the remaining tests.

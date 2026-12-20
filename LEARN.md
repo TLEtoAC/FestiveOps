@@ -56,3 +56,12 @@ The zone fix is a worked example of why a successful synthesis can still produce
 ## Phase 3 · Why two flash sales matter
 
 In the [200-user trial](docs/branches/phase-3.md), CPU and latency improved while demand was still high. The second run never crossed those limits. A historical policy preview at 03:52 UTC can justify considering a second task. Reusing that observation to scale several minutes later would ignore fresher measurements. Always recheck the service before acting.
+
+## 20 December · Phase 3 trace into the Phase 6 policy preview
+
+Use `make sale-preview`. At 03:52 UTC, the [second export](docs/branches/faults-20261220.json) shows 10,763 attempts and 17 errors. The error count alarm can fire even though the failure rate is only 0.16%. Average checkout CPU was 95.29%, and p95 was 1,397.58 ms.
+
+1. [assessment](src/festiveops/adapters/sale_report.py) validates the counters and identifies saturation from CPU. It receives measurements without the operator's trial name.
+2. [preview](src/festiveops/adapters/sale_policy.py) uses the later service snapshot as a replay assumption, checks headroom and builds an observation with evidence ID `cpu.20261220.0352`.
+3. [evaluate](src/festiveops/core/policy.py) allows a single increment from one to two for operator review. Requesting four returns `deny_capacity`. Neither branch starts a container.
+4. The next two healthy minutes under load do not meet the three-minute streak. A later five-user run meets it. This is why the [Phase 7 evidence](docs/implementation-review.md) cannot prove a scaling benefit.

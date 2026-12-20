@@ -79,3 +79,9 @@ The last local checks used Docker Desktop engine 29.6.1, cfn-lint 1.64.0 and cfn
 - [Cloud intake stack](infra/intake.py) synthesizes independently. It exports a consumer policy without attaching it. Live deployment, supervision, lease management and redrive remain unverified. The optional poll command receives and acknowledges one trusted delivery after durable intake. It requires a private JSON configuration with account, table and alarms (three exact ARNs). Do not point this at a production queue.
 - [Read-only investigator](src/festiveops/adapters/sale_investigate.py) uses the selected provider only on explicit invocation. The [rule-based report](src/festiveops/adapters/sale_report.py) and [policy preview](src/festiveops/adapters/sale_policy.py) need no keys. No live AI or automatic remediation is claimed.
 - [Operator commands](TESTING.md) and [Winter Hacks write-up](docs/winter-hacks.md) cover the local demo.
+
+## 20 December · Phase 3 trial CSV and Phase 8 export
+
+[trial-results.csv](docs/branches/trial-results.csv) summarizes each trial and the baseline that followed it. Times are UTC. Each measurement block spans four full minutes. Count columns are sums, p95 is the largest one-minute ALB p95 multiplied by 1,000, and CPU is the highest one-minute service average. Alarm names are joined with a vertical bar. The interval includes transitions from the trial start until the first recovery minute, exclusive. An empty alarm interval is recorded as `none`.
+
+A healthy recovery minute in this CSV requires a heartbeat, a successful probe, at least 100 purchases, zero failures, p95 at most 800 ms and CPU at most 75%. This uses the driver's stricter zero-failure rule. The generic report permits up to 1% failures. See the [implementation review](docs/implementation-review.md) for the Phase 4–7 boundaries and original data links.
