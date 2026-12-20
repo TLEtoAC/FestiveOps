@@ -65,3 +65,7 @@ This entry supersedes the 19 December pause above. The [implementation review](i
 | DEMO8 | Video, viewer, write-up and CSV available. | Comparative evaluation, signed-out checks and submission remain open. |
 
 Parallel Codex work covered the viewer and CDK intake, the report and DynamoDB adapter, SQLite persistence and the optional investigator. The primary session integrated them, ran the AWS experiments and checked shutdown. The AWS control-plane stack was not deployed.
+
+## 2026-12-20 08:08 UTC · Step 1 · Live Gemini smoke and Windows CDK shim
+
+- `STEP1` verified live `gemini-2.5-flash` tool round-trip (`festiveops.adapters.llm.smoke`) and fixed Windows `cdk.cmd` resolution in `infra/bootstrap.py` and `tests/test_bootstrap.py`.

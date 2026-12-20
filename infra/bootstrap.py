@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from .cdk_cli import resolve_cli
 from .execution import execution_statements
 
 
@@ -27,8 +28,8 @@ def _policy(name, statements):
 
 def render():
     """Adapt CDK CLI v34 resources without administrator grants or customer KMS keys."""
-    cli = Path(".venv/cdk-cli/node_modules/.bin/cdk")
-    source = subprocess.check_output([str(cli), "bootstrap", "--show-template"], text=True)
+    cli = resolve_cli()
+    source = subprocess.check_output([cli, "bootstrap", "--show-template"], text=True)
     base = yaml.safe_load(source)
     if base["Outputs"]["BootstrapVersion"]["Value"] != "34":
         raise ValueError("Review changed CDK bootstrap resources first")

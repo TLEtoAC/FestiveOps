@@ -19,7 +19,7 @@ The offline path and missing credential branch ran. Replay also exercised the ex
 
 ## Phase 1 revision · 2026-12-18
 
-The diagram's smoke entry is now make smoke-llm. The operator selects a provider, model and corresponding credential. configure rejects conflicting settings. bind chooses Responses for OpenAI or Chat Completions for Gemini and compatible endpoints. Each validates both provider responses before reporting success. No automatic fallback occurs. The Astra shortcut remains available.
+The diagram's smoke entry is now make smoke-llm. The operator selects a provider, model and corresponding credential. configure rejects conflicting settings. bind chooses Responses for OpenAI or Chat Completions for Gemini and compatible endpoints. Each validates both provider responses before reporting success. No automatic fallback occurs. The Astra shortcut remains available. Live `gemini-2.5-flash` tool exchange was verified on 2026-12-20 (`mode=live`, `execution=false`).
 
 ## Phase 2 · 2026-12-18 · Actual offline incident cycle
 
