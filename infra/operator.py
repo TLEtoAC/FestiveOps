@@ -74,6 +74,23 @@ def verify_services(ecs, cluster, services, definition, count):
             raise ValueError("unexpected service state, inspect rollback and reset")
 
 
+def reset_route(client, table):
+    """Restore the disposable lab only, rejecting drift after the consistent read."""
+    if not table.startswith("FestiveOps-Sale-Routing"):
+        raise ValueError("Unexpected route table")
+    key = {"pk": {"S": "ROUTE#payment"}, "sk": {"S": "CURRENT"}}
+    row = client.get_item(TableName=table, Key=key, ConsistentRead=True).get("Item")
+    if not row or row["upstream"]["S"] == "primary":
+        return
+    version = int(row["generation"]["N"])
+    client.update_item(TableName=table, Key=key,
+        ConditionExpression="#g = :old AND upstream = :standby",
+        UpdateExpression="SET #g = :next, upstream = :primary",
+        ExpressionAttributeNames={"#g": "generation"},
+        ExpressionAttributeValues={":old": {"N": str(version)}, ":next": {"N": str(version + 1)},
+                                   ":primary": {"S": "primary"}, ":standby": {"S": "standby"}})
+
+
 def reset_services(ecs, cluster, services, normal, slow):
     """Change only drifted settings. Scaling alone must not pass new task roles."""
     primary, checkout, standby = services
@@ -148,6 +165,8 @@ def operate(action, case, env):
     services = [primary, out["CheckoutService"], out["StandbyService"]]
     waiter = ecs.get_waiter("services_stable")
     if action == "demo-reset":
+        if "RoutingTable" in out:
+            reset_route(session.client("dynamodb"), out["RoutingTable"])
         reset_services(ecs, cluster, services, out["NormalTask"], out["SlowTask"])
         waiter.wait(cluster=cluster, services=services)
         verify_services(ecs, cluster, services, out["NormalTask"], 1)
@@ -158,7 +177,8 @@ def operate(action, case, env):
         raise ValueError("local profile differs from the deployed lab")
     expiry = next(tag["Value"] for tag in stack["Tags"] if tag["Key"] == "Expires")
     # Leave time for driver startup, final metrics and stopped-task cleanup.
-    needed = timedelta(seconds=cfg.run_seconds, minutes=5)
+    seconds = 1200 if action == "inject" and env.get("LAB_EXTENDED_TRIAL") == "yes" else cfg.run_seconds
+    needed = timedelta(seconds=seconds, minutes=5)
     if datetime.now(UTC) + needed >= datetime.fromisoformat(expiry):
         raise ValueError("insufficient experiment time before cleanup")
     waiter.wait(cluster=cluster, services=services)
@@ -183,13 +203,14 @@ def operate(action, case, env):
             "subnets": out["Subnets"].split(","), "securityGroups": [out["DriverGroup"]],
             "assignPublicIp": "ENABLED"}}, overrides={"containerOverrides": [
                 {"name": "Driver", "environment": [{"name": "USERS", "value": str(users)},
+                 {"name": "RUN_SECONDS", "value": str(seconds)},
                  {"name": "REQUIRE_HEALTHY", "value": str(action == "baseline").lower()}]}]})
     if result["failures"] or len(result["tasks"]) != 1:
         raise RuntimeError("driver launch failed, inspect the service and reset before retry")
     arn = result["tasks"][0]["taskArn"]
     print("Driver started", arn, flush=True)
     ecs.get_waiter("tasks_stopped").wait(cluster=cluster, tasks=[arn],
-        WaiterConfig={"Delay": 10, "MaxAttempts": cfg.run_seconds // 10 + 60})
+        WaiterConfig={"Delay": 10, "MaxAttempts": seconds // 10 + 60})
     task, = ecs.describe_tasks(cluster=cluster, tasks=[arn])["tasks"]
     if not any(c["name"] == "Driver" and c.get("exitCode") == 0 for c in task["containers"]):
         raise RuntimeError("driver failed, inspect its logs")

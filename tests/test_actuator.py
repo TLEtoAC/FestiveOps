@@ -1,5 +1,6 @@
 """Phase 6 | Verify isolated actuator bounds, idempotency, fencing and reconciliation."""
 
+from festiveops.adapters.aws_observer import generation
 from datetime import UTC, datetime
 
 from botocore.exceptions import ClientError
@@ -80,7 +81,7 @@ def test_actuator_scales_once_and_rejects_stale_or_oversized():
     act = _actuator(ecs, ddb)
     now = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
 
-    prop = Proposal(target="checkout", action="set_replicas", desired=2, generation=1,
+    prop = Proposal(target="checkout", action="set_replicas", desired=2, generation=generation(ecs.services["checkout-svc"]),
                     evidence_ids=("obs-1",), reason="saturation")
     r1 = act.execute_action("act-1", prop, fencing_token=2, now=now)
     r2 = act.execute_action("act-1", prop, fencing_token=2, now=now)
@@ -108,7 +109,7 @@ def test_actuator_restores_payment_switches_route_and_reconciles():
                                              "generation": {"N": "1"}, "upstream": {"S": "primary"}}
     act = _actuator(ecs, ddb)
 
-    restore = Proposal(target="payment", action="restore_payment_capacity", desired=1, generation=1,
+    restore = Proposal(target="payment", action="restore_payment_capacity", desired=1, generation=generation(ecs.services["payment-svc"]),
                        evidence_ids=("obs-1",), reason="zero_tasks")
     res = handle_invocation({"action_id": "act-pay", "fencing_token": 1, "proposal": restore.model_dump(mode="json")}, act)
     assert res["statusCode"] == 200 and ecs.services["payment-svc"]["desiredCount"] == 1
@@ -116,10 +117,13 @@ def test_actuator_restores_payment_switches_route_and_reconciles():
     route = Proposal(target="payment", action="switch_upstream", desired=1, generation=1,
                      evidence_ids=("obs-2",), reason="slow_primary")
     sw = handle_invocation({"action_id": "act-route", "fencing_token": 2, "proposal": route.model_dump(mode="json")}, act)
+    assert sw["statusCode"] == 409
+    act.authorize_route = lambda proposal: proposal == route
+    sw = handle_invocation({"action_id": "act-route", "fencing_token": 2, "proposal": route.model_dump(mode="json")}, act)
     assert sw["statusCode"] == 200 and ddb.rows[("ROUTE#payment", "CURRENT")]["upstream"]["S"] == "standby"
 
     # Simulate timeout after checkout scaled to 2 without receipt write: reconcile observes desired=2.
-    reconcile_prop = Proposal(target="checkout", action="set_replicas", desired=2, generation=1,
+    reconcile_prop = Proposal(target="checkout", action="set_replicas", desired=2, generation=generation(ecs.services["checkout-svc"]),
                               evidence_ids=("obs-3",), reason="saturation")
     rec = handle_invocation({"action_id": "act-lost", "fencing_token": 3, "mode": "reconcile",
                              "proposal": reconcile_prop.model_dump(mode="json")}, act)

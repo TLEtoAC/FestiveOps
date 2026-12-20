@@ -1,5 +1,6 @@
 """Phase 6 | Isolated AWS actuator with generation checks, receipts and reconciliation."""
 
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -7,6 +8,7 @@ from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
 from festiveops.core.contracts import Proposal
+from .aws_observer import generation as service_generation
 
 
 def _encode(**fields) -> dict:
@@ -42,6 +44,7 @@ class AwsSaleActuator:
         receipts_table: str,
         routing_table: str = "",
         max_replicas: int = 3,
+        authorize_route=None,
     ):
         """Bind scoped AWS clients and allowlisted resource mappings."""
         self.ecs = ecs
@@ -51,6 +54,7 @@ class AwsSaleActuator:
         self.receipts_table = receipts_table
         self.routing_table = routing_table
         self.max_replicas = max_replicas
+        self.authorize_route = authorize_route
 
     def _get_receipt(self, action_id: str) -> ActionReceipt | None:
         resp = self.dynamodb.get_item(
@@ -96,7 +100,7 @@ class AwsSaleActuator:
         if len(svcs) != 1:
             raise ValueError(f"Missing ECS service for {target}")
         svc = svcs[0]
-        generation = max(1, len(svc.get("deployments") or []))
+        generation = service_generation(svc)
         return service_name, int(svc["desiredCount"]), int(svc["runningCount"]), generation
 
     def _validate_proposal(self, proposal: Proposal) -> str:
@@ -104,7 +108,7 @@ class AwsSaleActuator:
             service_name, desired, _running, generation = self._describe_ecs("checkout")
             if proposal.generation != generation:
                 raise ValueError("Stale checkout generation")
-            if not 1 <= proposal.desired <= self.max_replicas or proposal.desired > desired + 1:
+            if not 1 <= proposal.desired <= self.max_replicas or proposal.desired != desired + 1 or _running != desired:
                 raise ValueError("Out-of-bounds checkout replica target")
             return service_name
         if proposal.target == "payment" and proposal.action == "restore_payment_capacity":
@@ -113,6 +117,8 @@ class AwsSaleActuator:
                 raise ValueError("Payment restore preconditions failed")
             return service_name
         if proposal.target == "payment" and proposal.action == "switch_upstream":
+            if not self.authorize_route or not self.authorize_route(proposal):
+                raise ValueError("Approval required")
             if not self.routing_table or proposal.desired not in (0, 1):
                 raise ValueError("Invalid upstream routing target")
             return "routing"
@@ -148,15 +154,17 @@ class AwsSaleActuator:
             raise ValueError("action_id is required")
         existing = self._get_receipt(action_id)
         if existing is not None:
+            if (existing.target, existing.action, existing.desired) != (proposal.target, proposal.action, proposal.desired):
+                raise ValueError("Action ID conflicts with receipt")
             return existing
-        self.claim_fence(proposal.target, fencing_token)
         resource = self._validate_proposal(proposal)
+        self.claim_fence(proposal.target, fencing_token)
         if proposal.action == "switch_upstream":
             try:
                 self.dynamodb.update_item(
                     TableName=self.routing_table,
                     Key=_encode(pk="ROUTE#payment", sk="CURRENT"),
-                    ConditionExpression="#gen = :gen",
+                    ConditionExpression="attribute_not_exists(pk) OR #gen = :gen" if proposal.generation == 0 else "#gen = :gen",
                     UpdateExpression="SET upstream = :up, #gen = :next_gen",
                     ExpressionAttributeNames={"#gen": "generation"},
                     ExpressionAttributeValues={
@@ -191,6 +199,8 @@ class AwsSaleActuator:
         """Inspect actual AWS state after an uncertain timeout and record the reconciled receipt."""
         existing = self._get_receipt(action_id)
         if existing is not None:
+            if (existing.target, existing.action, existing.desired) != (proposal.target, proposal.action, proposal.desired):
+                raise ValueError("Action ID conflicts with receipt")
             return existing
         stamp = (now or datetime.now(UTC)).astimezone(UTC).isoformat(timespec="seconds")
         if proposal.action == "switch_upstream":
@@ -201,7 +211,8 @@ class AwsSaleActuator:
             )
             row = _decode(resp.get("Item") or {})
             expected_up = "standby" if proposal.desired == 1 else "primary"
-            status = "applied" if row.get("upstream") == expected_up else "unknown"
+            status = "applied" if (row.get("upstream") == expected_up
+                and row.get("generation") == proposal.generation + 1) else "unknown"
         else:
             _svc, desired, _running, _gen = self._describe_ecs(proposal.target)
             status = "applied" if desired == proposal.desired else "unknown"
@@ -219,4 +230,4 @@ class AwsSaleActuator:
     def apply(self, proposal: Proposal) -> None:
         """Implement the core Actuator port using a deterministic proposal action ID."""
         action_id = f"{proposal.target}:{proposal.action}:{proposal.generation}:{proposal.desired}"
-        self.execute_action(action_id, proposal, fencing_token=proposal.generation + 1)
+        self.execute_action(action_id, proposal, fencing_token=time.time_ns())

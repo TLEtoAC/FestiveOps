@@ -1,4 +1,7 @@
 <!-- FestiveOps | Project guide | 20 December 2026 -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> The scheduled sale worker, operator API and isolated actuator now have local tests and deployment templates. Live autonomous recovery remains unverified. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # FestiveOps
 
 **Can a gift shop still complete orders when its holiday sale goes wrong?**

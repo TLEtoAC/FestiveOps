@@ -1,6 +1,7 @@
 """Phase 7 | End-to-end closed-loop worker tests across SQS, DynamoDB, LLM and actuator."""
 
 import json
+from festiveops.adapters.aws_observer import generation
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
@@ -51,6 +52,9 @@ class _DynamicCW:
             "MetricDataResults": [
                 {"Id": "attempted", "Values": [240]},
                 {"Id": "failed", "Values": [0]},
+                {"Id": "completed", "Values": [240]},
+                {"Id": "heartbeat", "Values": [1]},
+                {"Id": "probesuccess", "Values": [1]},
                 {"Id": "p95", "Values": [p95]},
                 {"Id": "cpu", "Values": [cpu]},
             ]
@@ -66,7 +70,7 @@ def _scripted_bind():
             "target": "checkout",
             "action": "set_replicas",
             "desired": 2,
-            "generation": 1,
+            "generation": generation({"deployments": [{"id": "d1"}], "desiredCount": 1}),
             "evidence_ids": ["obs-1"],
             "reason": "cpu_saturation",
         }),

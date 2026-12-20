@@ -46,6 +46,11 @@ class Observation(Record):
     capacity: NonNegativeInt
     generation: NonNegativeInt
     unit: Identifier
+    attempted: NonNegativeInt | None = None
+    failed: NonNegativeInt | None = None
+    cpu_percent: float | None = None
+    probe: bool | None = None
+    dependency: Identifier | None = None
 
 
 class Objective(Record):
@@ -71,6 +76,7 @@ class DecisionContext(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     evidence_ids: tuple[Identifier, ...]
     observations: tuple[Observation, ...] = ()
+    history: tuple[Identifier, ...] = ()
 
 
 @dataclass(frozen=True)

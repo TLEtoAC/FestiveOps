@@ -1,4 +1,7 @@
 <!-- Operator record | Phase 1 | Preflight checks before any deployment -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> Run `uv run --locked python -m infra.local_checks` for the cumulative offline gate. Docker image builds, live smoke tests and AWS trials are separate. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # FestiveOps verification runbook
 
 [Current handoff](README.md) · [Phase 3 evidence](docs/branches/phase-3.md)

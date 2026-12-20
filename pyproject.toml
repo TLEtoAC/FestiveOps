@@ -6,7 +6,12 @@ requires-python = ">=3.12,<3.13"
 dependencies = ["pydantic>=2,<3", "boto3>=1,<2", "strands-agents[openai]>=1,<2"]
 
 [dependency-groups]
-dev = ["pytest>=8", "aws-cdk-lib>=2,<3", "constructs>=10,<11"]
+dev = [
+    "pytest>=8",
+    "aws-cdk-lib>=2,<3",
+    "constructs>=10,<11",
+    "moto[dynamodb,sqs]>=5,<6",
+]
 
 [build-system]
 requires = ["hatchling==1.27.0"]

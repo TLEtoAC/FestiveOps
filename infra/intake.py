@@ -40,7 +40,7 @@ def _dlq(stack, name, redrive):
     return queue
 
 
-def synthesize(outdir: Path, account: str, alarms: list[str]) -> None:
+def synthesize(outdir: Path, account: str, alarms: list[str], *, control=None) -> None:
     """Accept three distinct, exact sale alarm ARNs. Create a local assembly only.
 
     Use the sale stack's current alarm outputs. Refresh the allowlist whenever that
@@ -100,4 +100,7 @@ def synthesize(outdir: Path, account: str, alarms: list[str]) -> None:
     CfnOutput(stack, "QueueUrl", value=queue.ref)
     CfnOutput(stack, "TableName", value=table.ref)
     CfnOutput(stack, "ConsumerPolicyArn", value=policy.ref)
+    if control:
+        from .control import attach
+        attach(stack, table, queue, alarms, account, *control)
     app.synth()

@@ -47,3 +47,18 @@ timeline:
 .PHONY: sale-preview
 sale-preview:
 	$(PYTHON) -m festiveops.adapters.sale_policy docs/branches/faults-20261220.json 03:52
+
+.PHONY: check-5 check-6 check-7 check-8 investigate demo portability evaluate control-synth
+check-5: check-4
+	$(PYTHON) -m festiveops.trials investigate slow-payment
+check-6: check-5
+	$(PYTHON) -m pytest -q tests/test_actuator.py tests/test_control.py
+check-7: check-6 portability
+	$(PYTHON) -m festiveops.trials demo surge
+check-8: check-7 evaluate
+investigate demo:
+	$(PYTHON) -m festiveops.trials $@ $(CASE)
+portability evaluate:
+	$(PYTHON) -m festiveops.trials $@
+control-synth:
+	$(PYTHON) -m infra.control "$(CONFIG)"

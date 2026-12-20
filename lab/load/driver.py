@@ -70,6 +70,12 @@ def main() -> None:
                     if time.time() < minute + 60:
                         windows[minute].probe = success
                         windows[minute].probe_ms = (time.monotonic() - started) * 1000
+                        try:
+                            response = probe.get(cfg.url + "/dependencies", timeout=4, allow_redirects=False)
+                            if response.status_code == 200 and time.time() < minute + 60:
+                                windows[minute].dependencies = response.json()
+                        except requests.RequestException:
+                            pass
                 gevent.sleep(0.25)
         if not attempts or (os.environ.get("REQUIRE_HEALTHY") == "true"
                             and not baseline_healthy(first, minute, published)):

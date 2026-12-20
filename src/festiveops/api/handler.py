@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import boto3
 
-from festiveops.adapters.dynamo_intake import DynamoIntake
+from festiveops.adapters.dynamo_intake import DynamoIntake, _encode
 
 _ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
@@ -16,7 +16,7 @@ def _json(status: int, body: dict) -> dict:
     return {
         "statusCode": status,
         "headers": {"content-type": "application/json"},
-        "body": json.dumps(body),
+        "body": json.dumps(body, default=int),
     }
 
 
@@ -45,7 +45,15 @@ def handle_request(event: dict, store: DynamoIntake, now: datetime | None = None
 
     if method == "GET" and len(parts) == 3:
         incident = store.get_incident(incident_id)
-        return _json(200, incident) if incident else _json(404, {"error": "Incident not found"})
+        if not incident:
+            return _json(404, {"error": "Incident not found"})
+        if "checkpoint" in incident:
+            state = json.loads(incident.pop("checkpoint"))
+            incident["progress"] = state
+            incident["remaining"] = {k: max(0, limit - state.get(k, 0))
+                                      for k, limit in (("changes", 2), ("reads", 20), ("turns", 12))}
+            incident["remaining"]["seconds"] = max(0, state["deadline"] - int(current_time.timestamp()))
+        return _json(200, incident)
 
     if method == "GET" and len(parts) == 4 and parts[3] == "events":
         if store.get_incident(incident_id) is None:
@@ -63,6 +71,8 @@ def handle_request(event: dict, store: DynamoIntake, now: datetime | None = None
         try:
             payload = json.loads(event.get("body") or "{}")
             digest = payload["digest"]
+            if not isinstance(digest, str):
+                raise ValueError("Invalid digest")
             expected_version = int(payload["expected_version"])
             decision = payload["decision"]
         except (TypeError, ValueError, KeyError, json.JSONDecodeError):
@@ -98,4 +108,15 @@ def lambda_handler(event: dict, _context: object) -> dict:
     """AWS Lambda entrypoint configured with INCIDENTS_TABLE."""
     table = os.environ["INCIDENTS_TABLE"]
     client = boto3.client("dynamodb")
-    return handle_request(event, DynamoIntake(client, table))
+    response = handle_request(event, DynamoIntake(client, table))
+    # Only the IAM-authenticated API role can issue a proof outside the worker table.
+    if (response["statusCode"] == 200 and event.get("rawPath", "").endswith("/approval")
+            and os.getenv("APPROVAL_TABLE")):
+        meta = json.loads(response["body"])
+        if meta["approval_decision"] == "approve":
+            s = json.loads(meta["checkpoint"])
+            client.put_item(TableName=os.environ["APPROVAL_TABLE"], ConditionExpression="attribute_not_exists(pk)",
+                Item=_encode(pk="APPROVAL#" + meta["approval_digest"], sk="PROOF",
+                    actor=meta["approval_actor"], incident=event["rawPath"].split("/")[3],
+                    expires=s["expires"], restore_version=s["proposal"]["generation"] + 1))
+    return response

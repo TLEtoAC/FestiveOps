@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from .contracts import DecisionContext, Event, Objective, Observation, Proposal, ReadRequest, State
 from .policy import evaluate
 from .ports import Actuator, Clock, DecisionProvider, Observer, StateStore
-from .verification import streak
+from .verification import healthy
 
 
 class MemoryStore:
@@ -33,6 +33,13 @@ class Runner:
     actuator: Actuator
     provider: DecisionProvider
     store: StateStore
+
+    @staticmethod
+    def verify(obj, sample, previous_at, passes):
+        """Count only contiguous qualifying periods for scheduled and synchronous runners."""
+        if not healthy(obj, sample) or sample.unit != obj.unit:
+            return 0
+        return passes + 1 if previous_at is not None and sample.at - previous_at == obj.window_seconds else 1
 
     def advance(self) -> State:
         """Perform one bounded transition, committing failures without retrying changes.
@@ -100,8 +107,8 @@ class Runner:
             return _finish("invalid_observation")
         next_state = replace(next_state, observations=(*state.observations, sample))
         if not verifying:
-            return _finish("observed", "VERIFY" if sample.value < obj.below else "DECIDE")
-        count = streak(obj, state.observations[-1], sample, state.passes)
+            return _finish("observed", "VERIFY" if healthy(obj, sample) else "DECIDE")
+        count = self.verify(obj, sample, state.observations[-1].at, state.passes)
         if count >= obj.windows:
             return _finish("objective_met", "RESOLVED", passes=count)
         if self.clock.now >= state.deadline:

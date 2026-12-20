@@ -1,4 +1,7 @@
 <!-- Operator record | Phase 1 | Trace the actual preflight checks -->
+> **2026-12-20 | Local Phase 4 through Phase 8 update**
+> A fast failed checkout can have low latency. Inspect Failed, Attempted, ProbeSuccess, the heartbeat and the two dependency probes before interpreting a recovery streak. See the [current verification runbook](docs/local-acceptance.md). Earlier deployment records describe their original revisions.
+
 # FestiveOps learning notes
 
 ## Phase 1 · 2026-12-18

@@ -103,8 +103,18 @@ def process_incident(
 def main() -> None:
     """CLI entrypoint for inspecting due DynamoIntake work items."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--table", required=True, help="DynamoDB incidents table name")
+    parser.add_argument("--tick", action="store_true", help="Process one configured scheduled invocation")
+    parser.add_argument("--table", required=False, help="DynamoDB incidents table name")
     args = parser.parse_args()
+    if args.tick:
+        import time
+        from types import SimpleNamespace
+        from .runtime import scheduled
+        end = time.monotonic() + 55
+        scheduled({}, SimpleNamespace(get_remaining_time_in_millis=lambda: (end - time.monotonic()) * 1000))
+        return
+    if not args.table:
+        parser.error("Specify --table or --tick")
     import boto3
 
     intake = DynamoIntake(boto3.client("dynamodb"), args.table)
