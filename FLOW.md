@@ -103,3 +103,7 @@ The CLI, viewer and policy preview read the same evidence independently. The das
 ## 20 December · Step 4 · Live Telemetry Observer & Strands DecisionProvider
 
 `StrandsDecisionProvider.decide(...)` sends `DecisionContext` to the configured Strands model (`gemini-2.5-flash`) and validates a single `ReadRequest` or `Proposal` citing only known `evidence_ids`. `AwsSaleObserver.read(...)` queries CloudWatch `GetMetricData` and ECS `DescribeServices`, converting p95 seconds to milliseconds and raising `ValueError` on missing samples; `read_recent_logs` redacts ARNs, account IDs, and tokens.
+
+## 20 December · Step 5 · Isolated Actuator & Reconciliation
+
+`actuator/handler.py` delegates fenced proposals to `AwsSaleActuator.execute_action(...)`, which checks `ACTION#<id>` receipts for idempotency, advances `LOCK#<target>` fencing tokens conditionally, validates ECS generation/bounds (or conditional routing generation), applies the bounded change once, and persists `ActionReceipt`. Ambiguous timeouts call `reconcile(...)` to inspect live AWS state before recording the outcome.

@@ -116,3 +116,13 @@ ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-aut
 **Alternatives considered.** Letting the model call CloudWatch/ECS SDKs directly would violate the read-only adapter boundary and bypass core budget/evidence checks.
 
 **Consequences.** `Runner` can now drive live LLM decisions over AWS telemetry schemas without changing `core/`. Live end-to-end execution still requires the isolated actuator and worker loop in Steps 5–6.
+
+## ADR 013 · 2026-12-20 · Isolated actuator with fencing tokens and receipts
+
+**Context.** External ECS `UpdateService` calls cannot share an atomic transaction with DynamoDB, so crashes between dispatch and receipt persistence risk duplicate or stale mutations.
+
+**Decision.** Isolate mutations in `AwsSaleActuator` (`adapters/aws_actuator.py`) and `actuator/handler.py`, enforcing monotonic `LOCK#<target>` fencing tokens, ECS generation/capacity preconditions, idempotent `ACTION#<id>` DynamoDB receipts, and explicit `reconcile()` inspection before retrying ambiguous writes.
+
+**Alternatives considered.** Direct ECS calls from the worker loop without receipts or fencing tokens would allow split-brain scaling during worker replacement.
+
+**Consequences.** Duplicate `action_id` dispatches return the recorded `ActionReceipt` without calling AWS again, stale fencing tokens or oversized targets fail with `409`, and uncertain timeouts resolve via `reconcile()`.
