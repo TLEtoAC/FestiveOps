@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from infra.cdk_cli import local_cli
 from infra.execution import execution_statements
 
 
@@ -37,7 +38,7 @@ def test_task_cleanup_scope():
         assert scoped["Resource"] != "*"
 
 
-@pytest.mark.skipif(not Path(".venv/cdk-cli/node_modules/.bin/cdk").is_file(), reason="local CDK CLI required")
+@pytest.mark.skipif(not local_cli().is_file(), reason="local CDK CLI required")
 def test_bootstrap_template():
     """Check dedicated trust, small resource footprint and stack-scoped deployment."""
     from infra.bootstrap import render

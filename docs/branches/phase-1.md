@@ -51,3 +51,7 @@ Follow [TESTING.md](../../TESTING.md) for make smoke-llm and [AWS setup](../aws-
 ## Operator update · 2026-12-18 08:42 UTC
 
 The selected Gemini 3.5 Flash test timed out twice. The instrumented first turn reached 15 seconds before any tool result. The operator deferred further model testing and requested continued development. Integrate the offline foundation with these exceptions still open. No live provider approval or AWS spending authorization is implied.
+
+## Live smoke verified · 2026-12-20 08:08 UTC
+
+Ran `festiveops.adapters.llm.smoke` with `LLM_PROVIDER=gemini` and `LLM_MODEL=gemini-2.5-flash`. The two-turn Strands exchange returned `response_model=gemini-2.5-flash` and echoed the synthetic observation (`11effd000804adc3ae8f62b2`, `mode=live`, `execution=false`). Also wired `infra/cdk_cli.py` into `infra/bootstrap.py` and `tests/test_bootstrap.py` so `test_bootstrap_template` passes on Windows.

@@ -72,3 +72,8 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 - Reconciled the two monitoring commits with the original plan. Added the [phase review](docs/implementation-review.md) and [eight-trial CSV](docs/branches/trial-results.csv).
 - Replayed both exports twice in a fresh SQLite database. The second pass preserved all 29 timeline records with no new entries. The 03:52 policy preview proposed two replicas for review and held the four-replica request.
 - Updated the [task ledger](docs/tasks.md) to supersede the pause entry. This review changed documentation and exported evidence only. Codex performed the review without a live model decision, AWS changes or session failover.
+
+## 2026-12-20 08:08 UTC · Step 1 · Live Gemini smoke and Windows CDK shim
+
+- Verified live `gemini-2.5-flash` two-turn Strands tool exchange via `festiveops.adapters.llm.smoke` (`mode=live`, `execution=false`, matching `response_model=gemini-2.5-flash` and exact synthetic echo).
+- Wired [infra/cdk_cli.py](infra/cdk_cli.py) into [infra/bootstrap.py](infra/bootstrap.py) and [tests/test_bootstrap.py](tests/test_bootstrap.py) so Windows resolves `cdk.cmd` instead of the POSIX shim.
