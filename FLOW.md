@@ -95,3 +95,7 @@ flowchart TD
 ```
 
 The CLI, viewer and policy preview read the same evidence independently. The dashboard does not subscribe to SQS. The live operator ended the surge or restored the payment service. Phase 8 packages the measurements for comparison.
+
+## 20 December · Step 3 · Operator API & DynamoIntake
+
+`GET /v1/incidents/{id}`, `GET /v1/incidents/{id}/events`, `POST /v1/incidents/{id}/approval`, and `POST /v1/incidents/{id}/stop` in `festiveops.api.handler` require IAM caller identity (`403` otherwise) and route directly to `DynamoIntake` conditional `UpdateItem` and consistent-read `Query` operations (`409` on stale version, wrong digest, consumed approval, or stopped incident). Tested offline with botocore-validated stubs; live deployment awaits `CDKToolkit` scope expansion and Docker Desktop.

@@ -96,3 +96,13 @@ ECS evaluates [DeregisterTaskDefinition](https://docs.aws.amazon.com/service-aut
 **Alternatives considered.** Embedding SQLite directly inside `core/runner.py` would violate the cloud/storage-free core import boundary enforced by `tests/test_standards.py`.
 
 **Consequences.** Restarted `Runner` instances resume from the last committed `State` and `Event` history without replaying completed turns or overwriting newer versions. Distributed multi-worker leases and DynamoDB runner state remain for the AWS intake/worker steps.
+
+## ADR 011 · 2026-12-20 · Operator API over DynamoIntake
+
+**Context.** Phase 4 requires IAM-authenticated operator endpoints (`GET /v1/incidents/{id}`, `/events`, `POST /approval`, `POST /stop`) with single-use approval semantics and `409` conflict handling.
+
+**Decision.** Store incident `META` state (`version`, `status`, `approval_digest`, `stopped_at`) in the existing composite-key DynamoDB table and enforce single-use approvals and stops with `UpdateItem` `ConditionExpression` checks in `DynamoIntake`, exposed through `festiveops.api.handler`.
+
+**Alternatives considered.** A separate approvals table would require cross-table transactions on every stop or approval check.
+
+**Consequences.** Approvals are bound to `expected_version` and `approval_digest` and reject replays or post-stop approvals with `409`. Live AWS deployment requires expanding `CDKToolkit` beyond `FestiveOps-Sale/*` and starting Docker Desktop for `FestiveOps-Sale`.

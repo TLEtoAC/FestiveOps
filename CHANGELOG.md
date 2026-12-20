@@ -82,3 +82,8 @@ Recorded USD 20 of credits-only authorization, checked access and added a redact
 
 - Added `StateStore` protocol in [core/ports.py](src/festiveops/core/ports.py), moved `State` and `Event` to [core/contracts.py](src/festiveops/core/contracts.py) (re-exported by [core/runner.py](src/festiveops/core/runner.py)), and typed `Runner.store` against `StateStore` under [ADR 010](DECISIONS.md).
 - Added [SqliteRunnerStore](src/festiveops/adapters/sqlite_runner_store.py) with atomic `BEGIN IMMEDIATE` version checks and restart/concurrency tests in [tests/test_runner_persistence.py](tests/test_runner_persistence.py).
+
+## 2026-12-20 09:12 UTC · Step 3 · Operator API and DynamoIntake controls
+
+- Extended [DynamoIntake](src/festiveops/adapters/dynamo_intake.py) with `get_incident`, cursor-paginated `events_page`, conditional single-use `record_approval`, and `request_stop`.
+- Added IAM-authenticated API Gateway HTTP API v2 handler in [src/festiveops/api/handler.py](src/festiveops/api/handler.py) and tests in [tests/test_api.py](tests/test_api.py). Live AWS deployment of `FestiveOps-Intake` remains gated on Docker Desktop and expanded `CDKToolkit` stack permissions.
