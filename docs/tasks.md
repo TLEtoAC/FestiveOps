@@ -70,3 +70,4 @@ Parallel Codex work covered the viewer and CDK intake, the report and DynamoDB a
 
 - `STEP1` verified live `gemini-2.5-flash` tool round-trip (`festiveops.adapters.llm.smoke`) and fixed Windows `cdk.cmd` resolution in `infra/bootstrap.py` and `tests/test_bootstrap.py`.
 - `STEP2` added `StateStore` protocol in `core/ports.py`, `SqliteRunnerStore` in `adapters/sqlite_runner_store.py`, and restart/concurrency tests in `tests/test_runner_persistence.py`.
+- `STEP3` extended `DynamoIntake` with incident reads, cursor-paginated events, single-use approvals, and stop control, and added `festiveops.api.handler` + `tests/test_api.py` (offline verified; live `FestiveOps-Intake` deployment awaits Docker Desktop and `CDKToolkit` stack scope).

@@ -5,7 +5,9 @@ immutable incident record and ordered timeline. Due queries are hints only and
 never authorize a write or substitute for a worker's conditional lease.
 """
 
+import base64
 import hashlib
+import json
 import math
 import random
 import time
@@ -102,7 +104,8 @@ class DynamoIntake:
             occurrence = incident_id(event.alarm_arn, event.timestamp)
             head.update(incident_id=occurrence, started_at=stamp, work="investigate")
             writes.append(self._put(dict(pk="INCIDENT#" + occurrence, sk="META",
-                                         alarm_arn=event.alarm_arn, service=event.service, started_at=stamp)))
+                                         alarm_arn=event.alarm_arn, service=event.service,
+                                         started_at=stamp, version=1, status="OPEN")))
             outcome = "opened"
         elif event.state == "OK" and "incident_id" in head:
             head["work"] = "verify"
@@ -155,4 +158,126 @@ class DynamoIntake:
                               | {"due_at": int(item["due_at"])})
                 if len(result) == limit:
                     break
+        return result
+
+    def get_incident(self, incident_id: str) -> dict | None:
+        """Read one incident's metadata record with strong consistency."""
+        if not isinstance(incident_id, str) or not incident_id.strip():
+            raise ValueError("incident_id is required")
+        item = self._read("INCIDENT#" + incident_id.strip(), "META")
+        if not item:
+            return None
+        result = {k: v for k, v in item.items() if k not in ("pk", "sk")}
+        if "version" in result:
+            result["version"] = int(result["version"])
+        return result
+
+    def events_page(self, incident_id: str, cursor: str | None = None, limit: int = 50) -> tuple[list[dict], str | None]:
+        """Return ordered timeline events for one incident with optional cursor pagination."""
+        if not isinstance(incident_id, str) or not incident_id.strip() or limit < 1:
+            raise ValueError("Expected a valid incident_id and positive limit")
+        params = dict(
+            TableName=self.table,
+            Limit=limit,
+            KeyConditionExpression="pk = :pk AND begins_with(sk, :prefix)",
+            ExpressionAttributeValues={":pk": {"S": "INCIDENT#" + incident_id.strip()},
+                                       ":prefix": {"S": "AT#"}},
+            ConsistentRead=True,
+        )
+        if cursor:
+            try:
+                raw = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+                params["ExclusiveStartKey"] = json.loads(raw)
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("Invalid pagination cursor") from exc
+        page = self.client.query(**params)
+        items = [{k: v for k, v in _decode(row).items() if k not in ("pk", "sk")} for row in page["Items"]]
+        last = page.get("LastEvaluatedKey")
+        next_cursor = base64.urlsafe_b64encode(json.dumps(last).encode("utf-8")).decode("ascii") if last else None
+        return items, next_cursor
+
+    def record_approval(
+        self,
+        incident_id: str,
+        digest: str,
+        expected_version: int,
+        decision: str,
+        actor: str,
+        decided_at: datetime,
+    ) -> dict:
+        """Conditionally record a single-use operator approval or rejection."""
+        if decision not in ("approve", "reject"):
+            raise ValueError("decision must be approve or reject")
+        if not digest.strip() or not actor.strip() or expected_version < 1:
+            raise ValueError("Invalid approval parameters")
+        stamp = _stamp(decided_at)
+        existing = self.get_incident(incident_id)
+        if existing is None:
+            raise KeyError(incident_id)
+        try:
+            response = self.client.update_item(
+                TableName=self.table,
+                Key=_encode(pk="INCIDENT#" + incident_id.strip(), sk="META"),
+                ConditionExpression=(
+                    "attribute_exists(pk) AND #ver = :expected AND approval_digest = :digest "
+                    "AND attribute_not_exists(approval_decision) AND attribute_not_exists(stopped_at)"
+                ),
+                UpdateExpression=(
+                    "SET #ver = :next_ver, approval_decision = :decision, "
+                    "approval_actor = :actor, approval_at = :at"
+                ),
+                ExpressionAttributeNames={"#ver": "version"},
+                ExpressionAttributeValues={
+                    f":{k}": v for k, v in _encode(
+                        expected=expected_version,
+                        next_ver=expected_version + 1,
+                        digest=digest.strip(),
+                        decision=decision,
+                        actor=actor.strip(),
+                        at=stamp,
+                    ).items()
+                },
+                ReturnValues="ALL_NEW",
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise ValueError("Stale, mismatched, consumed or stopped approval") from exc
+            raise
+        result = {k: v for k, v in _decode(response["Attributes"]).items() if k not in ("pk", "sk")}
+        result["version"] = int(result["version"])
+        return result
+
+    def request_stop(self, incident_id: str, actor: str, stopped_at: datetime) -> dict:
+        """Persist an operator stop request to block further actuator dispatch."""
+        if not actor.strip():
+            raise ValueError("actor is required")
+        stamp = _stamp(stopped_at)
+        existing = self.get_incident(incident_id)
+        if existing is None:
+            raise KeyError(incident_id)
+        current_ver = int(existing.get("version", 1))
+        try:
+            response = self.client.update_item(
+                TableName=self.table,
+                Key=_encode(pk="INCIDENT#" + incident_id.strip(), sk="META"),
+                ConditionExpression="attribute_exists(pk) AND #ver = :expected",
+                UpdateExpression="SET #ver = :next_ver, stopped_at = :at, stopped_by = :actor, #st = :st",
+                ExpressionAttributeNames={"#ver": "version", "#st": "status"},
+                ExpressionAttributeValues={
+                    f":{k}": v for k, v in _encode(
+                        expected=current_ver,
+                        next_ver=current_ver + 1,
+                        at=stamp,
+                        actor=actor.strip(),
+                        st="STOPPED",
+                    ).items()
+                },
+                ReturnValues="ALL_NEW",
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise ValueError("Concurrent update while stopping incident") from exc
+            raise
+        result = {k: v for k, v in _decode(response["Attributes"]).items() if k not in ("pk", "sk")}
+        result["version"] = int(result["version"])
         return result
